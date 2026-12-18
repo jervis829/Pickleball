@@ -1,0 +1,95 @@
+<view class="page-wrap">
+  <view class="card">
+    <view class="row-between" style="margin-bottom:16rpx">
+      <view>
+        <text class="card-title">在训学员 ({{filtered.length}})</text>
+        <view class="sub-text" wx:if="{{entitlement}}">配额：{{entitlement.activeStudents}} / {{entitlement.isAdmin ? '不限' : entitlement.studentQuota}}</view>
+      </view>
+      <button class="btn btn-primary btn-sm" bindtap="toggleCreateForm">{{showCreate ? '收起建档' : '+ 新建学员'}}</button>
+    </view>
+
+    <input class="input" placeholder="按姓名、常约场馆或球类背景检索" value="{{keyword}}" bindinput="onSearchInput" />
+    <view class="row-wrap" style="margin-top:14rpx">
+      <text class="chip {{filterTag==='all'?'chip-accent':''}}" bindtap="setFilterTag" data-tag="all">全部 {{students.length}}</text>
+      <text class="chip {{filterTag==='youth'?'chip-accent':''}}" bindtap="setFilterTag" data-tag="youth">青少年</text>
+      <text class="chip {{filterTag==='adult'?'chip-accent':''}}" bindtap="setFilterTag" data-tag="adult">成人/常青</text>
+      <text class="chip {{filterTag==='need_fit'?'chip-accent':''}}" bindtap="setFilterTag" data-tag="need_fit">未测体能</text>
+    </view>
+  </view>
+
+  <!-- 新建学员表单 -->
+  <view class="card" wx:if="{{showCreate}}">
+    <view class="card-head">
+      <text class="card-title">建立学员档案（自动保存初始能力记录）</text>
+    </view>
+    <view class="field">
+      <text class="field-label">学员姓名 *</text>
+      <input class="input" placeholder="如：林小满" value="{{form.name}}" bindinput="onFormInput" data-k="name" />
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">性别</text>
+        <picker range="{{genders}}" range-key="label" value="{{genderIdx}}" bindchange="onGenderChange">
+          <view class="picker-box">{{genders[genderIdx].label}}</view>
+        </picker>
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">体能年龄段</text>
+        <picker range="{{ageGroups}}" range-key="name" value="{{ageIdx}}" bindchange="onAgeChange">
+          <view class="picker-box">{{ageGroups[ageIdx].name}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">手机号 / 微信（选填）</text>
+      <input class="input" placeholder="方便课前通知" value="{{form.phone}}" bindinput="onFormInput" data-k="phone" />
+    </view>
+    <view class="field">
+      <text class="field-label">常约授课场馆（选填 · 点击下方复用历史场馆）</text>
+      <input class="input" placeholder="如：虹口匹克球馆" value="{{form.venueName}}" bindinput="onFormInput" data-k="venueName" />
+      <view class="row-wrap" style="margin-top:10rpx" wx:if="{{knownVenues.length}}">
+        <text wx:for="{{knownVenues}}" wx:key="*this" class="chip chip-info" bindtap="pickVenue" data-v="{{item}}">📍 {{item}}</text>
+      </view>
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">球类背景</text>
+        <input class="input" placeholder="如：羽毛球3年" value="{{form.racketBg}}" bindinput="onFormInput" data-k="racketBg" />
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">目标水平</text>
+        <input class="input" placeholder="如：3.0 / 3.5" value="{{form.target}}" bindinput="onFormInput" data-k="target" />
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">伤病 / 关节禁忌（选填）</text>
+      <input class="input" placeholder="如：左膝旧伤（无则留空）" value="{{form.injury}}" bindinput="onFormInput" data-k="injury" />
+    </view>
+    <button class="btn btn-primary btn-block" loading="{{creating}}" bindtap="submitCreate">建档并保存初始能力记录</button>
+  </view>
+
+  <!-- 学员列表 -->
+  <view wx:if="{{loading}}" class="empty-box">正在同步学员档案…</view>
+  <view wx:elif="{{!filtered.length}}" class="empty-box">
+    暂无匹配学员。点击右上角「+ 新建学员」创建首位学员档案。
+  </view>
+  <view wx:else>
+    <view wx:for="{{filtered}}" wx:key="id" class="card" bindtap="openDetail" data-id="{{item.id}}">
+      <view class="row-between" style="margin-bottom:8rpx">
+        <view class="row-wrap">
+          <text style="font-size:32rpx;font-weight:700">{{item.name}}</text>
+          <text class="chip">{{item.genderLabel}}</text>
+          <text class="chip chip-info" wx:if="{{item.venueName}}">📍 {{item.venueName}}</text>
+        </view>
+        <text class="chip chip-accent mono">{{item.overallScoreText}} / 10</text>
+      </view>
+      <view class="sub-text">
+        已掌握 {{item.masteredCount}}/{{item.totalModules}} 模块 · 目标 {{item.target}}
+        {{item.latestFitnessText ? ' · 体能指数 ' + item.latestFitnessText : ' · 未测体能'}}
+      </view>
+      <view class="sub-text" wx:if="{{item.injury}}" style="color:#fbbf24;margin-top:6rpx">
+        ⚠️ 伤病提示：{{item.injury}}
+      </view>
+    </view>
+  </view>
+</view>

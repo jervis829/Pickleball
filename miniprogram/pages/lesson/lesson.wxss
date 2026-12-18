@@ -1,0 +1,32 @@
+.drill-box {
+  background: #0f172a;
+  border-left: 6rpx solid #84cc16;
+  border-radius: 10rpx;
+  padding: 14rpx 16rpx;
+  margin-top: 10rpx;
+}
+.rev-card {
+  background: #0f172a;
+  border: 2rpx solid rgba(148, 163, 184, 0.2);
+  border-radius: 14rpx;
+  padding: 18rpx;
+  margin-bottom: 18rpx;
+}
+.score-pills {
+  display: flex;
+  gap: 10rpx;
+}
+.score-pill {
+  flex: 1;
+  text-align: center;
+  padding: 12rpx 0;
+  border-radius: 10rpx;
+  background: #131c31;
+  border: 2rpx solid rgba(148, 163, 184, 0.25);
+  font-weight: 700;
+}
+.score-pill.active {
+  background: #84cc16;
+  border-color: #84cc16;
+  color: #0b1120;
+}

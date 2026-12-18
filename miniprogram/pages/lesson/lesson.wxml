@@ -1,0 +1,156 @@
+<view class="page-wrap" wx:if="{{detail}}">
+  <view class="card">
+    <view class="row-between" style="margin-bottom:8rpx">
+      <text class="card-title">第 {{detail.lesson.seq}} 节 · {{detail.planContent.moduleCode}} {{detail.planContent.moduleTitle}}</text>
+      <text class="chip {{detail.lesson.locked ? 'chip-ok' : 'chip-accent'}}">{{detail.lesson.locked ? '🔒 已完课锁定' : (detail.planContent.totalMinutes + ' 分钟')}}</text>
+    </view>
+    <view class="sub-text" style="margin-bottom:10rpx">
+      计划：{{plan.name}}{{detail.lesson.venueName ? ' · 📍 ' + detail.lesson.venueName : ''}}{{detail.lesson.startTime ? ' · 🕒 ' + detail.lesson.startTime : ''}}
+    </view>
+    <view class="notice notice-accent">教学目标：{{detail.planContent.goal}}</view>
+    <view class="notice" wx:if="{{detail.planContent.rotationPlan}}">
+      👥 轮转组织：{{detail.planContent.rotationPlan}}
+    </view>
+    <view class="notice notice-warn" wx:if="{{safetyAlertText}}">
+      ⚠️ 重点安全提醒：{{safetyAlertText}}
+    </view>
+    <view class="row-between" style="margin-top:12rpx">
+      <button class="btn btn-sm" bindtap="toggleAllSegments">{{allSegOpen ? '折叠全部教案' : '展开全部教案'}}</button>
+      <button class="btn btn-primary btn-sm" bindtap="scrollToReview">⚡ 直达课后点评</button>
+    </view>
+  </view>
+
+  <!-- 教案分段（点击标题栏快速折叠/展开） -->
+  <view class="card" wx:for="{{segments}}" wx:key="title">
+    <view class="card-head" style="margin-bottom:{{item.open ? '16rpx' : '0'}}" bindtap="toggleSeg" data-idx="{{index}}">
+      <text class="card-title">{{index + 1}}. {{item.title}}</text>
+      <view class="row-wrap">
+        <text class="chip chip-accent mono">{{item.minutes}}'</text>
+        <text class="sub-text">{{item.open ? '▲ 收起' : '▼ 展开'}}</text>
+      </view>
+    </view>
+    <view wx:if="{{item.open}}">
+      <view wx:if="{{item.content}}" style="margin-bottom:10rpx">{{item.content}}</view>
+      <view wx:for="{{item.drills}}" wx:for-item="d" wx:key="title" class="drill-box">
+        <view style="font-weight:700">{{d.title}} <text class="chip mono">{{d.sets}}</text></view>
+        <view class="sub-text" style="margin-top:6rpx">{{d.adjustedNote || d.note}}</view>
+      </view>
+      <view class="sub-text" wx:if="{{item.fitnessLinkText}}" style="color:#7dd3fc;margin-top:10rpx">
+        🏃 体能短板联动：{{item.fitnessLinkText}}
+      </view>
+      <view class="sub-text" wx:if="{{item.homeText}}" style="color:#86efac;margin-top:6rpx">
+        🏠 课后居家练习：{{item.homeText}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 锚点：直达课后结算 -->
+  <view id="reviewAnchor"></view>
+
+  <!-- 已锁定结算回显 + 解锁 + 单课成长小报分享 -->
+  <view class="card" wx:if="{{detail.lesson.locked}}">
+    <view class="card-head">
+      <text class="card-title">🔒 本课已完成结算</text>
+      <button class="btn btn-sm" bindtap="reopenLesson">🔓 解锁重评</button>
+    </view>
+
+    <view wx:for="{{lockedReviews}}" wx:key="studentId" class="notice">
+      <view class="row-between" style="margin-bottom:8rpx">
+        <text style="font-weight:700">{{item.studentName}}</text>
+        <text class="chip {{item.attend==='present'?'chip-ok':'chip-warn'}}">{{item.attend==='present' ? '出勤' : '缺席(未扣课时)'}}</text>
+      </view>
+      <view class="sub-text" wx:if="{{item.scoreSummary}}">评分：{{item.scoreSummary}}</view>
+      <view class="sub-text" wx:if="{{item.feedback}}">点评：{{item.feedback}}</view>
+      <view class="sub-text" wx:if="{{item.homework}}">作业：{{item.homework}}</view>
+      <view class="row-wrap" style="margin-top:12rpx">
+        <button class="btn btn-primary btn-sm" bindtap="shareLessonReport" data-stu="{{item.studentId}}">📱 生成单课成长小报</button>
+      </view>
+    </view>
+
+    <view class="notice notice-accent" wx:if="{{lessonShareToken}}">
+      <view style="margin-bottom:10rpx">成长小报已生成（短链已复制）：</view>
+      <view class="row-wrap">
+        <button class="btn btn-primary btn-sm" open-type="share">转发微信卡片</button>
+        <button class="btn btn-sm" bindtap="previewShareReport">预览小报样式</button>
+      </view>
+    </view>
+  </view>
+
+  <!-- 待完课：逐人 1-tap 点评与打分 -->
+  <view class="card" wx:else>
+    <view class="card-head">
+      <text class="card-title">课后独立点评与打分</text>
+    </view>
+
+    <view class="field">
+      <text class="field-label">本课整体教练总结（选填）</text>
+      <input class="input" placeholder="如：网前截击节奏显著提升" value="{{coachNote}}" bindinput="onCoachNote" />
+    </view>
+
+    <view wx:for="{{reviewForms}}" wx:for-index="rIdx" wx:key="studentId" class="rev-card">
+      <view class="row-between" style="margin-bottom:12rpx">
+        <view>
+          <text style="font-weight:700;font-size:30rpx">{{item.studentName}}</text>
+          <view class="sub-text">当前 {{detail.planContent.moduleCode}}：{{item.currentScore}} 分</view>
+        </view>
+        <button class="btn btn-sm {{item.attend==='absent'?'btn-danger':'btn-primary'}}" bindtap="toggleAttend" data-idx="{{rIdx}}">
+          {{item.attend==='absent' ? '缺席(不扣分)' : '出勤(计课时)'}}
+        </button>
+      </view>
+
+      <view wx:if="{{item.attend==='present'}}">
+        <view class="sub-text" style="margin-bottom:8rpx">1. 课后模块评分 (0~5)：</view>
+        <view class="score-pills" style="margin-bottom:14rpx">
+          <view
+            wx:for="{{[0,1,2,3,4,5]}}"
+            wx:for-item="sv"
+            wx:key="*this"
+            class="score-pill {{item.score === sv ? 'active' : ''}}"
+            bindtap="pickScore"
+            data-idx="{{rIdx}}"
+            data-val="{{sv}}"
+          >{{sv}}</view>
+        </view>
+
+        <view class="field">
+          <text class="field-label">2. 点评 {{item.studentName}}（点标签秒填）</text>
+          <view class="row-wrap" style="margin-bottom:8rpx">
+            <text
+              wx:for="{{feedbackTags}}"
+              wx:for-item="ft"
+              wx:key="*this"
+              class="chip chip-info"
+              bindtap="appendTag"
+              data-idx="{{rIdx}}"
+              data-k="feedback"
+              data-tag="{{ft}}"
+            >+ {{ft}}</text>
+          </view>
+          <input class="input" placeholder="可点上方标签或补充手写点评" value="{{item.feedback}}" bindinput="onRevInput" data-idx="{{rIdx}}" data-k="feedback" />
+        </view>
+
+        <view class="field">
+          <text class="field-label">3. 居家作业（点标签秒填）</text>
+          <view class="row-wrap" style="margin-bottom:8rpx">
+            <text
+              wx:for="{{homeworkTags}}"
+              wx:for-item="ht"
+              wx:key="*this"
+              class="chip chip-ok"
+              bindtap="appendTag"
+              data-idx="{{rIdx}}"
+              data-k="homework"
+              data-tag="{{ht}}"
+            >+ {{ht}}</text>
+          </view>
+          <input class="input" placeholder="如：对墙颠球 50 次" value="{{item.homework}}" bindinput="onRevInput" data-idx="{{rIdx}}" data-k="homework" />
+        </view>
+      </view>
+    </view>
+
+    <button class="btn btn-primary btn-block" loading="{{submitting}}" bindtap="submitComplete">
+      确认完课：更新评分 + 锁定 + 留存成长记录
+    </button>
+  </view>
+</view>
+<view wx:else class="empty-box">正在加载 60 分钟教案…</view>

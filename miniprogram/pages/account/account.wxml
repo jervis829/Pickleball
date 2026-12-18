@@ -1,0 +1,163 @@
+<view class="page-wrap">
+  <!-- 顶部教练信息卡 + 3 分段开关 -->
+  <view class="card">
+    <view class="row-between" style="margin-bottom:14rpx">
+      <view>
+        <text class="card-title">{{profile.displayName || (user && user.username) || '教练工作台'}}</text>
+        <view class="sub-text">{{profile.brandTitle || '匹克球教练学院'}}</view>
+      </view>
+      <text class="chip {{entitlement && entitlement.isExpired ? 'chip-warn' : 'chip-ok'}}" wx:if="{{entitlement}}">{{entitlement.tierLabel}}</text>
+    </view>
+
+    <view class="row-wrap">
+      <button class="btn btn-sm {{subTab==='promo'?'btn-primary':''}}" bindtap="setSubTab" data-t="promo">
+        招新线索{{newLeadsCount > 0 ? ' (' + newLeadsCount + ')' : ''}}
+      </button>
+      <button class="btn btn-sm {{subTab==='stats'?'btn-primary':''}}" bindtap="setSubTab" data-t="stats">权益与消课</button>
+      <button class="btn btn-sm {{subTab==='settings'?'btn-primary':''}}" bindtap="setSubTab" data-t="settings">名片与设置</button>
+    </view>
+  </view>
+
+  <view class="notice notice-warn" wx:if="{{entitlement && entitlement.isExpired}}">
+    您的会员或试用期已到期，当前处于只读保护模式；请切到「权益与消课」续费或兑换激活码。
+  </view>
+
+  <!-- 分段 1：招新名片 + 邀请同行 + 预约线索 -->
+  <view wx:if="{{subTab==='promo'}}">
+    <view class="card" wx:if="{{referral}}">
+      <view class="card-head">
+        <text class="card-title">🔥 招新推广名片 & 邀请</text>
+        <text class="chip chip-accent mono">{{referral.inviteCode}}</text>
+      </view>
+      <view class="row-between" style="gap:20rpx;align-items:flex-start">
+        <canvas type="2d" id="promoQrCanvas" class="qr-canvas"></canvas>
+        <view style="flex:1">
+          <view style="font-weight:700;margin-bottom:6rpx">球友微信扫码预约</view>
+          <view class="sub-text" style="margin-bottom:12rpx">免登录查看您的认证介绍并提交约课线索。</view>
+          <button class="btn btn-primary btn-sm btn-block" style="margin-bottom:8rpx" open-type="share" data-kind="promo">转发名片给球友</button>
+          <button class="btn btn-sm btn-block" style="margin-bottom:8rpx" bindtap="previewPromoCard">预览名片页</button>
+          <button class="btn btn-sm btn-block" bindtap="copyPromoUrl">复制网页分享链接</button>
+        </view>
+      </view>
+      <view class="notice" style="margin-top:14rpx;margin-bottom:0">
+        已邀 <text style="font-weight:700">{{referral.invitedCount}}</text> 位同行，累计获赠 <text style="font-weight:700">+{{referral.bonusDaysEarned}} 天</text>（每邀 1 位各得 +7 天）。
+        <view class="row-wrap" style="margin-top:10rpx">
+          <button class="btn btn-sm" bindtap="copyInviteCode">复制邀请码</button>
+          <button class="btn btn-sm" open-type="share" data-kind="invite">邀请同行注册</button>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">📥 体验课预约线索 ({{leads.length}})</text>
+        <button class="btn btn-sm" bindtap="loadAccount">刷新</button>
+      </view>
+      <view wx:if="{{!leads.length}}" class="sub-text">暂无预约线索。转发「招新名片」后，球友提交的预约将实时显示在这里。</view>
+      <view wx:for="{{leads}}" wx:key="id" class="lead-box">
+        <view class="row-between" style="margin-bottom:6rpx">
+          <text style="font-weight:700">{{item.name}} <text class="mono sub-text">({{item.contact}})</text></text>
+          <text class="chip {{item.status==='new'?'chip-accent':(item.status==='converted'?'chip-ok':'')}}">{{item.statusLabel}}</text>
+        </view>
+        <view class="sub-text">意向：{{item.interestType}}{{item.racketBg ? ' · ' + item.racketBg : ''}}{{item.note ? ' · ' + item.note : ''}}</view>
+        <view class="row-wrap" style="margin-top:12rpx" wx:if="{{item.status!=='converted'}}">
+          <button class="btn btn-sm" wx:if="{{item.status==='new'}}" bindtap="markLeadContacted" data-id="{{item.id}}">标记已联系</button>
+          <button class="btn btn-primary btn-sm" bindtap="convertLeadToStudent" data-id="{{item.id}}">一键转为正式学员</button>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 分段 2：会员权益 + 续费/兑换 + 月度场馆消课 -->
+  <view wx:if="{{subTab==='stats'}}">
+    <view class="card" wx:if="{{entitlement}}">
+      <view class="card-head">
+        <text class="card-title">会员权益与名额</text>
+        <text class="sub-text">{{entitlement.daysLeft != null ? '剩余 ' + entitlement.daysLeft + ' 天' : '长期有效'}}</text>
+      </view>
+      <view class="row-between" style="margin-bottom:8rpx">
+        <text>在训学员名额：<text style="font-weight:700">{{entitlement.activeStudents}}</text> / {{entitlement.isAdmin ? '不限' : entitlement.studentQuota}}</text>
+      </view>
+      <view class="bar-bg" style="margin-bottom:16rpx"><view class="bar-fill" style="width:{{quotaPct}}%"></view></view>
+
+      <view class="row-between" style="gap:12rpx;margin-bottom:16rpx">
+        <input class="input" style="flex:1" placeholder="输入兑换码（如 PKB-XXXX）" value="{{redeemCode}}" bindinput="onInput" data-k="redeemCode" />
+        <button class="btn btn-primary btn-sm" bindtap="submitRedeem">兑换</button>
+      </view>
+
+      <view class="row-wrap" wx:if="{{paidCatalog.length}}">
+        <button wx:for="{{paidCatalog}}" wx:key="code" class="btn btn-sm" bindtap="createOrder" data-code="{{item.code}}">
+          {{item.name}} · {{item.priceText}}
+        </button>
+      </view>
+
+      <view class="notice notice-accent" wx:if="{{activeOrderPayUrl}}" style="margin-top:16rpx">
+        <view style="margin-bottom:8rpx">已创建待支付订单（<text class="mono">{{activeOrderId}}</text>）：</view>
+        <canvas type="2d" id="orderQrCanvas" class="qr-canvas"></canvas>
+        <button class="btn btn-sm" style="margin-top:10rpx" bindtap="copyOrderUrl">复制支付链接</button>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">月度跨场馆消课</text>
+        <picker range="{{availableMonths}}" value="{{monthIdx}}" bindchange="onMonthChange">
+          <view class="chip chip-info">{{selectedMonth}} ▼</view>
+        </picker>
+      </view>
+      <view wx:if="{{!venueStats.length}}" class="sub-text">{{selectedMonth}} 暂无场馆消课记录。</view>
+      <view wx:for="{{venueStats}}" wx:key="venueName" class="row-between" style="padding:12rpx 0;border-bottom:1rpx solid rgba(148,163,184,0.14)">
+        <text style="font-weight:600">📍 {{item.venueName}}</text>
+        <text class="sub-text mono">完课 {{item.completedLessons}}/{{item.totalLessons}}节 · {{item.completedHours || 0}}h · {{item.studentAttendances || 0}}人次</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 分段 3：名片编辑 + 微信绑定 + 退出 -->
+  <view wx:if="{{subTab==='settings'}}">
+    <view class="card">
+      <view class="card-head"><text class="card-title">个人品牌与名片编辑</text></view>
+      <view class="field">
+        <text class="field-label">教练署名</text>
+        <input class="input" value="{{profile.displayName}}" bindinput="onProfileInput" data-k="displayName" />
+      </view>
+      <view class="field">
+        <text class="field-label">报告与名片品牌抬头</text>
+        <input class="input" value="{{profile.brandTitle}}" bindinput="onProfileInput" data-k="brandTitle" />
+      </view>
+      <view class="row-between" style="gap:16rpx">
+        <view class="field" style="flex:1">
+          <text class="field-label">资质认证</text>
+          <input class="input" value="{{profile.certification}}" bindinput="onProfileInput" data-k="certification" />
+        </view>
+        <view class="field" style="flex:1">
+          <text class="field-label">微信号</text>
+          <input class="input" value="{{profile.wechatId}}" bindinput="onProfileInput" data-k="wechatId" />
+        </view>
+      </view>
+      <view class="field">
+        <text class="field-label">推广主打语</text>
+        <input class="input" value="{{profile.promoHeadline}}" bindinput="onProfileInput" data-k="promoHeadline" />
+      </view>
+      <view class="field">
+        <text class="field-label">常驻授课场馆清单</text>
+        <input class="input" value="{{profile.promoVenues}}" bindinput="onProfileInput" data-k="promoVenues" />
+      </view>
+      <button class="btn btn-primary btn-block" loading="{{savingProfile}}" bindtap="saveProfile">保存个人品牌与名片</button>
+    </view>
+
+    <view class="card">
+      <view class="row-between">
+        <view>
+          <text style="font-weight:700">微信登录绑定状态</text>
+          <view class="sub-text">{{user && user.wxBound ? '已绑定微信（可一键免密进入）' : '未绑定当前微信'}}</view>
+        </view>
+        <button class="btn btn-sm {{user && user.wxBound ? 'btn-danger' : 'btn-primary'}}" bindtap="toggleWxBind">
+          {{user && user.wxBound ? '解绑微信' : '绑定当前微信'}}
+        </button>
+      </view>
+    </view>
+
+    <button class="btn btn-danger btn-block" bindtap="handleLogout">退出登录</button>
+  </view>
+</view>

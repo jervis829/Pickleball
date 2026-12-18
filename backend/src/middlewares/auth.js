@@ -84,4 +84,9 @@ function requireWrite(ctx) {
   if (ctx.user.role === 'viewer') throw new HttpError(403, 'FORBIDDEN', '只读账号无写入权限');
 }
 
-module.exports = { parseAuth, requireAuth, requireWrite, tokenCandidates, computePwdVer };
+function requireAdmin(ctx) {
+  requireAuth(ctx);
+  if (ctx.user.role !== 'admin') throw new HttpError(403, 'FORBIDDEN', '仅平台管理员可执行此操作');
+}
+
+module.exports = { parseAuth, requireAuth, requireWrite, requireAdmin, tokenCandidates, computePwdVer };

@@ -1,0 +1,21 @@
+{
+  "description": "匹克球教学管理平台 · 独立教练微信小程序（原生 ZERO-DEPS 版）",
+  "packOptions": {
+    "ignore": [
+      { "type": "file", "value": "README.md" }
+    ]
+  },
+  "setting": {
+    "urlCheck": false,
+    "es6": true,
+    "enhance": true,
+    "postcss": true,
+    "minified": true,
+    "newFeature": true
+  },
+  "compileType": "miniprogram",
+  "libVersion": "3.4.0",
+  "appid": "wx0000000000000000",
+  "projectname": "pickleball-coach-mp",
+  "condition": {}
+}

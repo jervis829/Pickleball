@@ -84,7 +84,7 @@ function evaluateBattery(rawInput, { gender, ageGroup, legacyAge } = {}) {
   const safetyNotes = [];
 
   if (agMeta.conservative) {
-    safetyNotes.push(`${agMeta.name}温和模式：建议课中 RPE 不超过 ${agMeta.rpeCap}/10，去除急刹与大幅跳跃，保证组间呼吸恢复。`);
+    safetyNotes.push(`${agMeta.name}温和模式：请控制课堂运动节奏、避免剧烈冲刺，去除急刹与大幅跳跃，保证组间呼吸与补水休息。`);
   }
 
   for (const dim of bat.dimensions || []) {
@@ -183,7 +183,7 @@ function evaluateBattery(rawInput, { gender, ageGroup, legacyAge } = {}) {
       referenceMedian: anchors ? anchors[2] : null
     });
 
-    if (score != null && score < 55) {
+    if (score != null && score < 60) {
       weakDims.push({ key: dim.key, name: dim.name, score });
       trainingHints.push({
         dimKey: dim.key,
@@ -268,7 +268,8 @@ function isValidDateStr(s) {
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
 
-function saveFitnessReport(student, payload) {
+function saveFitnessReport(student, payload, user = null) {
+  if (user) require('./saas').assertCanWrite(user);
   const gender = payload.gender || student.gender || 'male';
   const ageGroup = normalizeAgeGroup(payload.ageGroup || student.fitness_age_group, student.age_group);
   const testDate = payload.testDate ? String(payload.testDate).trim() : TS().slice(0, 10);
@@ -305,8 +306,23 @@ function saveFitnessReport(student, payload) {
       ts
     ]
   );
+
+  let snapshot = null;
+  if (payload.createSnapshot === true) {
+    const v3StudentReports = require('./v3-student-reports');
+    snapshot = v3StudentReports.captureSnapshot(student.id, {
+      triggerType: 'fitness_update',
+      inSystemFlow: true,
+      summaryNote: payload.snapshotNote
+        ? String(payload.snapshotNote).slice(0, 300)
+        : `完成 6 维球场体能测评（综合指数 ${evaluated.totalIndex}/100），留存成长记录`
+    }, user);
+  }
+
   meta.bump();
-  return getLatestFitness(student.id);
+  const latest = getLatestFitness(student.id);
+  if (snapshot) latest.snapshot = snapshot;
+  return latest;
 }
 
 module.exports = {

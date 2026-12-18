@@ -6,12 +6,29 @@ const { newId } = require('../utils/crypto');
 const v3Curriculum = require('./v3-curriculum');
 const v3Fitness = require('./v3-fitness');
 const v3StudentReports = require('./v3-student-reports');
+const saas = require('./saas');
 
 const TS = () => new Date().toISOString();
 
-function requirePlan(planId) {
+function resolveOwnerUserId(user, fallbackOwnerId) {
+  if (user && user.sub) return user.sub;
+  if (fallbackOwnerId) return fallbackOwnerId;
+  const adminRow = get("SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1");
+  return adminRow ? adminRow.id : null;
+}
+
+function userForPlan(plan, callerUser) {
+  if (callerUser) return callerUser;
+  if (plan && plan.owner_user_id) return { sub: plan.owner_user_id, role: 'coach' };
+  return null;
+}
+
+function requirePlan(planId, user) {
   const row = get('SELECT * FROM training_plans WHERE id = ? AND deleted_at IS NULL', [planId]);
   if (!row) throw new HttpError(404, 'PLAN_NOT_FOUND', `找不到教学计划: ${planId}`);
+  if (user && user.role !== 'admin' && row.owner_user_id !== user.sub) {
+    throw new HttpError(403, 'FORBIDDEN', '无权查看或操作其他教练的教学计划');
+  }
   return row;
 }
 
@@ -35,6 +52,18 @@ function isValidDateStr(s) {
   const d = new Date(s + 'T00:00:00Z');
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
+
+function normalizeStartTime(val) {
+  if (val === undefined) return undefined;
+  const s = String(val == null ? '' : val).trim();
+  if (!s) return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(s)) {
+    throw new HttpError(422, 'INVALID_TIME', '上课时间格式无效，应为 HH:MM（如 19:00）');
+  }
+  return s;
+}
+
+const GENERIC_SAFETY_NOTE = '如出现关节或肌肉明显不适，立即降速改为原地定型，不盲目加量';
 
 function normalizeDrills(rawDrills, recommendedBalls, weakMobility) {
   const arr = Array.isArray(rawDrills) && rawDrills.length
@@ -95,14 +124,20 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
   const fitnessAdaptations = [];
   const safetyAlerts = [];
   const rpeCaps = [];
+  let hasSafetyRisk = false;
 
   for (const s of studentsDetail) {
     if (s.injury) {
+      hasSafetyRisk = true;
       safetyAlerts.push(`${s.name} 伤病提示：${s.injury}（控制强度与大幅度变向）`);
+    }
+    if (['u12', 'a50', 'a65'].includes(s.fitnessAgeGroup)) {
+      hasSafetyRisk = true;
     }
     const fit = s.latestFitness;
     if (fit) {
       if (fit.rpeCap) rpeCaps.push(fit.rpeCap);
+      if (fit.rpeCap && fit.rpeCap <= 5) hasSafetyRisk = true;
       for (const h of fit.trainingHints || []) {
         fitnessAdaptations.push({
           studentId: s.id,
@@ -116,12 +151,33 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
       }
       for (const sn of fit.safetyNotes || []) {
         if (sn.includes('温和模式') || sn.includes('跳过')) {
+          hasSafetyRisk = true;
           safetyAlerts.push(`${s.name}：${sn}`);
         }
       }
     }
   }
-  if (plan60.safetyNote) safetyAlerts.push(plan60.safetyNote);
+  let generalSafetyTip = null;
+  if (plan60.safetyNote) {
+    const sn = String(plan60.safetyNote).trim();
+    const isGeneric = sn === GENERIC_SAFETY_NOTE;
+    const isConservativeOnly = sn.startsWith('常青（55+）');
+    if (isGeneric) {
+      generalSafetyTip = sn;
+    } else if (isConservativeOnly && !hasSafetyRisk) {
+      generalSafetyTip = sn;
+    } else {
+      safetyAlerts.push(sn);
+    }
+  }
+
+  const studentCount = Array.isArray(studentsDetail) ? Math.max(1, studentsDetail.length) : 1;
+  const groupMode = studentCount <= 1 ? 'solo' : (studentCount <= 3 ? 'pair' : 'small_group');
+  const rotationPlan = groupMode === 'solo'
+    ? '1v1 私教节奏：高密度连续喂球与即时手型纠错，每组 10–12 球后间歇 20 秒复盘。'
+    : (groupMode === 'pair'
+      ? `${studentCount}人同伴小班轮转：1人主练连续击打 6–8 球，其余学员在侧翼做空挥步法模仿与捡球补位，单轮等待 ≤ 35 秒。`
+      : `${studentCount}人多人小班轮转：场上同时 2 人对位练球，其余 ${studentCount - 2} 人在边线外做无球分腿垫步空挥与捡球轮换，每 8 球或 90 秒顺时针换位，杜绝干站。`);
 
   const dosageModel = cfg.dosageModel || { baseBalls60: 16, maxBalls60: 32 };
   const diffMult = ((dosageModel.difficultyFactor || {})[String(moduleObj.difficulty || 3)]) || 1.0;
@@ -134,7 +190,10 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
     .filter(Boolean).join('｜');
   const explainText = [plan60.microTalk || plan60.explainFocus || `${moduleObj.title}核心要领讲解`, plan60.err ? `常见易错：${plan60.err}` : '', plan60.fix ? `纠正口令：${plan60.fix}` : '']
     .filter(Boolean).join('｜');
-  const gameText = plan60.game || plan60.play || '半场限制条件配合练习与情景收官';
+  let gameText = plan60.game || plan60.play || '半场限制条件配合练习与情景收官';
+  if (groupMode === 'small_group') {
+    gameText += '｜小班赛制：2v2 上场打 3 分制快速轮换（连庄最多 2 轮），场下轮休学员同步观察记录 1 个得分要素。';
+  }
   const wrapupText = plan60.wrapup || plan60.hw || '2分钟动作复盘与居家微练布置';
   const isFirstBasic = moduleObj.code === 'B01';
 
@@ -146,6 +205,9 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
     difficulty: moduleObj.difficulty,
     secondaryModule: secondaryObj ? { code: secondaryObj.code, title: secondaryObj.title, kp: secondaryObj.kp || [] } : null,
     totalMinutes: targetMinutes,
+    groupMode,
+    groupSize: studentCount,
+    rotationPlan,
     goal: plan60.goal || moduleObj.title,
     kp: moduleObj.kp || [],
     remedialFocus: moduleObj.remedialFocus || '',
@@ -168,6 +230,7 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
       {
         title: segMinutes[2].name,
         minutes: segMinutes[2].minutes,
+        rotationPlan,
         drills: normalizeDrills(plan60.drills, recommendedBalls, weakMobility),
         secondaryContent: secondaryObj ? `【双单元合练】后半段加入「${secondaryObj.code} ${secondaryObj.title}」核心要点：${(secondaryObj.kp || []).slice(0, 2).join('；')}` : null,
         recommendedBallsPerSlot: recommendedBalls,
@@ -188,7 +251,8 @@ function buildLessonPlanContent(moduleObj, secondaryObj, minutes, studentsDetail
     ],
     rpeTarget: rpeCaps.length ? Math.min(...rpeCaps) : 7,
     fitnessAdaptations,
-    safetyAlerts
+    safetyAlerts,
+    generalSafetyTip
   };
 }
 
@@ -208,9 +272,9 @@ function getPlanStudentsDetailed(planId) {
   }));
 }
 
-function getPlanDetail(planId) {
-  const plan = requirePlan(planId);
-  const cfg = v3Curriculum.getConfig();
+function getPlanDetail(planId, user = null) {
+  const plan = requirePlan(planId, user);
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
   const students = getPlanStudentsDetailed(planId);
   const lessonsRows = all(
     `SELECT * FROM training_plan_lessons WHERE plan_id = ? ORDER BY seq ASC`,
@@ -228,6 +292,7 @@ function getPlanDetail(planId) {
       studentId: rv.student_id,
       attend: rv.attend,
       moduleScores: JSON.parse(rv.module_scores_json || '{}'),
+      prevScores: rv.prev_scores_json ? JSON.parse(rv.prev_scores_json) : null,
       rpe: rv.rpe,
       homework: rv.homework || '',
       feedback: rv.feedback || '',
@@ -250,6 +315,8 @@ function getPlanDetail(planId) {
       track: modMeta.track || 'basic',
       categoryId: modMeta.categoryId || '',
       plannedDate: lr.planned_date || null,
+      startTime: lr.start_time || plan.default_start_time || null,
+      venueName: lr.venue_name || plan.venue_name || '',
       minutes: lr.minutes || 60,
       isRemedial: Boolean(lr.is_remedial),
       status: lr.status,
@@ -262,12 +329,17 @@ function getPlanDetail(planId) {
 
   return {
     id: plan.id,
+    ownerUserId: plan.owner_user_id || null,
     name: plan.name,
     packageType: plan.package_type,
     totalLessons: plan.total_lessons,
     usedLessons: plan.used_lessons,
     defaultMinutes: plan.default_minutes,
+    defaultStartTime: plan.default_start_time || null,
+    intervalDays: plan.interval_days != null ? Number(plan.interval_days) : 7,
     trackMode: plan.track_mode,
+    venueName: plan.venue_name || '',
+    venueAddress: plan.venue_address || '',
     status: plan.status,
     curriculumVersion: plan.curriculum_version,
     note: plan.note || '',
@@ -278,9 +350,12 @@ function getPlanDetail(planId) {
   };
 }
 
-function listPlans() {
-  const rows = all('SELECT id FROM training_plans WHERE deleted_at IS NULL ORDER BY updated_at DESC, created_at DESC');
-  return rows.map(r => getPlanDetail(r.id));
+function listPlans(user = null) {
+  const isAdmin = !user || user.role === 'admin';
+  const rows = isAdmin
+    ? all('SELECT id FROM training_plans WHERE deleted_at IS NULL ORDER BY updated_at DESC, created_at DESC')
+    : all('SELECT id FROM training_plans WHERE deleted_at IS NULL AND owner_user_id = ? ORDER BY updated_at DESC, created_at DESC', [user.sub]);
+  return rows.map(r => getPlanDetail(r.id, user));
 }
 
 function pickInitialCodes(cfg, studentIds, totalLessons, trackMode, bundleId, customCodes) {
@@ -335,35 +410,40 @@ function addDays(isoDate, days) {
   return d.toISOString().slice(0, 10);
 }
 
-function createPlan(payload) {
-  const cfg = v3Curriculum.getConfig();
+function createPlan(payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const cfg = v3Curriculum.getConfig(user);
   const studentIds = Array.isArray(payload.studentIds) ? [...new Set(payload.studentIds.filter(Boolean))] : [];
   if (!studentIds.length) {
     throw new HttpError(422, 'INVALID_PLAN', '请至少选择 1 名学员创建教学计划');
   }
-  for (const sid of studentIds) v3StudentReports.requireStudent(sid);
+  for (const sid of studentIds) v3StudentReports.requireStudent(sid, user);
 
   const totalLessons = Math.max(1, Math.min(200, Math.round(Number(payload.totalLessons) || 12)));
   const defaultMinutes = Math.max(30, Math.min(180, Math.round(Number(payload.defaultMinutes) || cfg.defaultMinutes || 60)));
   const packageType = payload.packageType || (studentIds.length === 1 ? 'solo' : studentIds.length <= 6 ? 'small' : 'large');
   const trackMode = payload.trackMode || 'basic_first';
+  const venueName = payload.venueName ? String(payload.venueName).trim().slice(0, 80) : '';
+  const venueAddress = payload.venueAddress ? String(payload.venueAddress).trim().slice(0, 160) : '';
   const name = String(payload.name || '').trim() || `${studentIds.length > 1 ? `${studentIds.length}人小班` : '1v1私教'} · ${totalLessons}课时计划`;
+  const ownerUserId = resolveOwnerUserId(user, payload.ownerUserId);
 
   const picked = pickInitialCodes(cfg, studentIds, totalLessons, trackMode, payload.bundleId, payload.customCodes);
   const startDate = payload.startDate ? String(payload.startDate).slice(0, 10) : TS().slice(0, 10);
   if (!isValidDateStr(startDate)) {
     throw new HttpError(422, 'INVALID_DATE', '开课日期格式无效，应为 YYYY-MM-DD');
   }
-  const intervalDays = Math.max(1, Math.min(30, Number(payload.intervalDays) || 7));
+  const intervalDays = Math.max(1, Math.min(30, Math.round(Number(payload.intervalDays) || 7)));
+  const startTime = normalizeStartTime(payload.startTime) || null;
 
   const planId = newId('PLN');
   const ts = TS();
 
   transaction(() => {
     run(
-      `INSERT INTO training_plans (id, name, package_type, total_lessons, used_lessons, default_minutes, track_mode, status, curriculum_version, note, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 0, ?, ?, 'active', ?, ?, ?, ?)`,
-      [planId, name, packageType, totalLessons, defaultMinutes, trackMode, cfg.version, payload.note ? String(payload.note) : '', ts, ts]
+      `INSERT INTO training_plans (id, owner_user_id, name, package_type, total_lessons, used_lessons, default_minutes, default_start_time, interval_days, track_mode, venue_name, venue_address, status, curriculum_version, note, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)`,
+      [planId, ownerUserId, name, packageType, totalLessons, defaultMinutes, startTime, intervalDays, trackMode, venueName, venueAddress, cfg.version, payload.note ? String(payload.note) : '', ts, ts]
     );
 
     for (const sid of studentIds) {
@@ -376,21 +456,21 @@ function createPlan(payload) {
       const pDate = addDays(startDate, idx * intervalDays);
       run(
         `INSERT INTO training_plan_lessons
-          (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, minutes, is_remedial, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, 'planned', ?, ?)`,
-        [lId, planId, idx + 1, mod.code, JSON.stringify(mod), pDate, defaultMinutes, item.isRemedial ? 1 : 0, ts, ts]
+          (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, start_time, venue_name, minutes, is_remedial, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+        [lId, planId, idx + 1, mod.code, JSON.stringify(mod), pDate, startTime, venueName, defaultMinutes, item.isRemedial ? 1 : 0, ts, ts]
       );
     });
   });
 
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function getLessonDetail(planId, lessonId) {
-  requirePlan(planId);
+function getLessonDetail(planId, lessonId, user = null) {
+  const plan = requirePlan(planId, user);
   const row = requirePlanLesson(planId, lessonId);
-  const cfg = v3Curriculum.getConfig();
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
   const students = getPlanStudentsDetailed(planId);
 
   if (row.status === 'completed' && row.lesson_plan_snapshot_json) {
@@ -402,6 +482,8 @@ function getLessonDetail(planId, lessonId) {
         moduleCode: row.module_code,
         secondaryModuleCode: row.secondary_module_code || null,
         plannedDate: row.planned_date,
+        startTime: row.start_time || plan.default_start_time || null,
+        venueName: row.venue_name || plan.venue_name || '',
         minutes: row.minutes,
         isRemedial: Boolean(row.is_remedial),
         status: row.status,
@@ -436,6 +518,8 @@ function getLessonDetail(planId, lessonId) {
       moduleCode: liveMod.code,
       secondaryModuleCode: secMod ? secMod.code : null,
       plannedDate: row.planned_date,
+      startTime: row.start_time || plan.default_start_time || null,
+      venueName: row.venue_name || plan.venue_name || '',
       minutes: row.minutes,
       isRemedial: Boolean(row.is_remedial),
       status: row.status,
@@ -460,13 +544,14 @@ function resequencePlanLessons(planId) {
   run('UPDATE training_plans SET total_lessons = ?, used_lessons = ?, status = ?, updated_at = ? WHERE id = ?', [total, used, newStatus, ts, planId]);
 }
 
-function updatePlanLesson(planId, lessonId, payload) {
-  requirePlan(planId);
+function updatePlanLesson(planId, lessonId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const plan = requirePlan(planId, user);
   const row = requirePlanLesson(planId, lessonId);
   if (row.status === 'completed') {
-    throw new HttpError(409, 'LESSON_LOCKED', '该课次已上完并锁定历史教案与评分快照，不可修改或覆盖');
+    throw new HttpError(409, 'LESSON_LOCKED', '该课次已上完并锁定历史教案与评分记录，不可修改或覆盖');
   }
-  const cfg = v3Curriculum.getConfig();
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
   const nextCode = payload.moduleCode ? String(payload.moduleCode) : row.module_code;
   const mod = getModuleByCode(cfg, nextCode);
   if (!mod) throw new HttpError(422, 'UNKNOWN_MODULE', `大纲中不存在模块: ${nextCode}`);
@@ -485,6 +570,10 @@ function updatePlanLesson(planId, lessonId, payload) {
   if (plannedDate && !isValidDateStr(plannedDate)) {
     throw new HttpError(422, 'INVALID_DATE', '计划日期格式无效，应为 YYYY-MM-DD');
   }
+  const venueName = payload.venueName !== undefined
+    ? String(payload.venueName || '').trim().slice(0, 80)
+    : (row.venue_name || '');
+  const startTime = payload.startTime !== undefined ? normalizeStartTime(payload.startTime) : (row.start_time || null);
   const minutes = payload.minutes !== undefined ? Math.max(30, Math.min(180, Number(payload.minutes) || 60)) : row.minutes;
   const isRemedial = payload.isRemedial !== undefined ? (payload.isRemedial ? 1 : 0) : row.is_remedial;
   const coachNote = payload.coachNote !== undefined ? String(payload.coachNote) : (row.coach_note || '');
@@ -492,17 +581,18 @@ function updatePlanLesson(planId, lessonId, payload) {
 
   run(
     `UPDATE training_plan_lessons
-     SET module_code = ?, secondary_module_code = ?, module_snapshot_json = ?, planned_date = ?, minutes = ?, is_remedial = ?, coach_note = ?, updated_at = ?
+     SET module_code = ?, secondary_module_code = ?, module_snapshot_json = ?, planned_date = ?, start_time = ?, venue_name = ?, minutes = ?, is_remedial = ?, coach_note = ?, updated_at = ?
      WHERE id = ?`,
-    [mod.code, secCode, JSON.stringify(mod), plannedDate, minutes, isRemedial, coachNote, ts, lessonId]
+    [mod.code, secCode, JSON.stringify(mod), plannedDate, startTime, venueName, minutes, isRemedial, coachNote, ts, lessonId]
   );
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function insertPlanLesson(planId, payload) {
-  const plan = requirePlan(planId);
-  const cfg = v3Curriculum.getConfig();
+function insertPlanLesson(planId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const plan = requirePlan(planId, user);
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
   const mod = getModuleByCode(cfg, payload.moduleCode);
   if (!mod) throw new HttpError(422, 'UNKNOWN_MODULE', `大纲中不存在模块: ${payload.moduleCode}`);
   let secCode = payload.secondaryModuleCode ? String(payload.secondaryModuleCode) : null;
@@ -527,6 +617,12 @@ function insertPlanLesson(planId, payload) {
     throw new HttpError(409, 'LESSON_LOCKED', '不能在已上完并锁定的课次之前插入新课次');
   }
 
+  const venueName = payload.venueName ? String(payload.venueName).trim().slice(0, 80) : (plan.venue_name || '');
+  const startTime = payload.startTime !== undefined ? normalizeStartTime(payload.startTime) : (plan.default_start_time || null);
+  const plannedDate = payload.plannedDate ? String(payload.plannedDate).slice(0, 10) : null;
+  if (plannedDate && !isValidDateStr(plannedDate)) {
+    throw new HttpError(422, 'INVALID_DATE', '计划日期格式无效，应为 YYYY-MM-DD');
+  }
   const ts = TS();
   const newIdVal = newId('LES');
   transaction(() => {
@@ -537,11 +633,13 @@ function insertPlanLesson(planId, payload) {
     }
     run(
       `INSERT INTO training_plan_lessons
-        (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, minutes, is_remedial, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
+        (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, start_time, venue_name, minutes, is_remedial, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?)`,
       [
         newIdVal, planId, insertAfterSeq + 1, mod.code, secCode, JSON.stringify(mod),
-        payload.plannedDate ? String(payload.plannedDate).slice(0, 10) : null,
+        plannedDate,
+        startTime,
+        venueName,
         Math.max(30, Math.min(180, Number(payload.minutes) || plan.default_minutes || 60)),
         payload.isRemedial ? 1 : 0,
         ts, ts
@@ -551,11 +649,12 @@ function insertPlanLesson(planId, payload) {
   });
 
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function deletePlanLesson(planId, lessonId) {
-  requirePlan(planId);
+function deletePlanLesson(planId, lessonId, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requirePlan(planId, user);
   const row = requirePlanLesson(planId, lessonId);
   if (row.status === 'completed') {
     throw new HttpError(409, 'LESSON_LOCKED', '已上完课次不可删除');
@@ -569,11 +668,12 @@ function deletePlanLesson(planId, lessonId) {
     resequencePlanLessons(planId);
   });
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function reorderPlanLessons(planId, orderedLessonIds) {
-  requirePlan(planId);
+function reorderPlanLessons(planId, orderedLessonIds, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requirePlan(planId, user);
   if (!Array.isArray(orderedLessonIds) || !orderedLessonIds.length) {
     throw new HttpError(422, 'INVALID_REORDER', '请提供完整的课次顺序 ID 数组');
   }
@@ -601,16 +701,18 @@ function reorderPlanLessons(planId, orderedLessonIds) {
     run('UPDATE training_plans SET updated_at = ? WHERE id = ?', [ts, planId]);
   });
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function extendPlan(planId, payload) {
-  const plan = requirePlan(planId);
+function extendPlan(planId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const plan = requirePlan(planId, user);
   const addCount = Math.max(1, Math.min(100, Math.round(Number(payload.addLessons) || 1)));
-  const cfg = v3Curriculum.getConfig();
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
   const studentIds = getPlanStudentsDetailed(planId).map(s => s.id);
   const existing = all('SELECT * FROM training_plan_lessons WHERE plan_id = ? ORDER BY seq ASC', [planId]);
   const lastDate = existing.length ? existing[existing.length - 1].planned_date : TS().slice(0, 10);
+  const intervalDays = Math.max(1, Math.min(30, Number(plan.interval_days) || 7));
 
   let codes = Array.isArray(payload.moduleCodes) ? payload.moduleCodes.filter(c => getModuleByCode(cfg, c)) : [];
   if (!codes.length) {
@@ -623,28 +725,63 @@ function extendPlan(planId, payload) {
       const code = codes[i % codes.length];
       const mod = getModuleByCode(cfg, code) || cfg.modules[0];
       const lId = newId('LES');
-      const pDate = lastDate ? addDays(lastDate, (i + 1) * 7) : null;
+      const pDate = lastDate ? addDays(lastDate, (i + 1) * intervalDays) : null;
       run(
         `INSERT INTO training_plan_lessons
-          (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, minutes, is_remedial, status, created_at, updated_at)
-         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, 0, 'planned', ?, ?)`,
-        [lId, planId, existing.length + i + 1, mod.code, JSON.stringify(mod), pDate, plan.default_minutes || 60, ts, ts]
+          (id, plan_id, seq, module_code, secondary_module_code, module_snapshot_json, planned_date, start_time, venue_name, minutes, is_remedial, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, 0, 'planned', ?, ?)`,
+        [lId, planId, existing.length + i + 1, mod.code, JSON.stringify(mod), pDate, plan.default_start_time || null, plan.venue_name || '', plan.default_minutes || 60, ts, ts]
       );
     }
     resequencePlanLessons(planId);
   });
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
 }
 
-function completePlanLesson(planId, lessonId, payload) {
-  const plan = requirePlan(planId);
+function shiftPlanDates(planId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requirePlan(planId, user);
+  const shiftDays = Math.round(Number(payload.shiftDays));
+  if (!Number.isFinite(shiftDays) || shiftDays === 0 || shiftDays < -90 || shiftDays > 90) {
+    throw new HttpError(422, 'INVALID_SHIFT_DAYS', '顺延/提前天数需为 -90 到 +90 之间的非零整数');
+  }
+  const lessons = all('SELECT * FROM training_plan_lessons WHERE plan_id = ? ORDER BY seq ASC', [planId]);
+  let startSeq = 1;
+  if (payload.fromLessonId) {
+    const anchor = lessons.find(l => l.id === payload.fromLessonId);
+    if (!anchor) throw new HttpError(404, 'LESSON_NOT_FOUND', '找不到顺延起始课次');
+    startSeq = anchor.seq;
+  } else if (payload.fromSeq != null) {
+    startSeq = Math.max(1, Number(payload.fromSeq) || 1);
+  }
+
+  const ts = TS();
+  let shiftedCount = 0;
+  transaction(() => {
+    for (const l of lessons) {
+      if (l.status === 'completed' || l.seq < startSeq || !l.planned_date) continue;
+      const nextDate = addDays(l.planned_date, shiftDays);
+      if (nextDate) {
+        run('UPDATE training_plan_lessons SET planned_date = ?, updated_at = ? WHERE id = ?', [nextDate, ts, l.id]);
+        shiftedCount++;
+      }
+    }
+    run('UPDATE training_plans SET updated_at = ? WHERE id = ?', [ts, planId]);
+  });
+  meta.bump();
+  return { shiftedCount, shiftDays, plan: getPlanDetail(planId, user) };
+}
+
+function completePlanLesson(planId, lessonId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const plan = requirePlan(planId, user);
   const row = requirePlanLesson(planId, lessonId);
   if (row.status === 'completed') {
     throw new HttpError(409, 'LESSON_LOCKED', '该课次已结算完成并锁定');
   }
 
-  const detail = getLessonDetail(planId, lessonId);
+  const detail = getLessonDetail(planId, lessonId, user);
   const planStudents = detail.students;
   const studentMap = new Map(planStudents.map(s => [s.id, s]));
 
@@ -704,14 +841,23 @@ function completePlanLesson(planId, lessonId, payload) {
       }
 
       let snapId = null;
+      let prevScores = null;
       if (attend === 'present') {
-        // 默认至少把主模块记 1 次练习（若教练未改分则沿用原分或 1）
         if (scoresToApply[row.module_code] === undefined) {
           const stu = studentMap.get(sid);
           scoresToApply[row.module_code] = Math.max(0, stu.currentModuleScore || 0);
         }
+        // 记录结算前的模块分数，支持教练误操作时无损解锁重评
+        const preRows = all('SELECT module_code, score FROM student_module_scores WHERE student_id = ?', [sid]);
+        const preMap = new Map(preRows.map(x => [x.module_code, Number(x.score) || 0]));
+        prevScores = {};
+        for (const modCode of Object.keys(scoresToApply)) {
+          prevScores[modCode] = preMap.has(modCode) ? preMap.get(modCode) : 0;
+        }
+
         const upd = v3StudentReports.updateStudentScores(sid, scoresToApply, {
           inTransaction: true,
+          inSystemFlow: true,
           incrementPractice: true,
           practicedAt: practicedDate,
           note: rv.feedback ? String(rv.feedback) : '',
@@ -720,7 +866,7 @@ function completePlanLesson(planId, lessonId, payload) {
           planId,
           planLessonId: lessonId,
           summaryNote: `第 ${row.seq} 节「${detail.planContent.moduleCode} ${detail.planContent.moduleTitle}」课后点评${rv.feedback ? '：' + rv.feedback : ''}`
-        });
+        }, user);
         if (upd.snapshot) {
           snapId = upd.snapshot.id;
           generatedSnapshots.push({ studentId: sid, snapshot: upd.snapshot });
@@ -732,20 +878,25 @@ function completePlanLesson(planId, lessonId, payload) {
       }
 
       const rvId = newId('LRV');
-      const rpeVal = rv.rpe !== undefined && rv.rpe !== null && rv.rpe !== '' ? Math.max(1, Math.min(10, Math.round(Number(rv.rpe)))) : null;
+      const rpeVal = (attend === 'present' && rv.rpe !== undefined && rv.rpe !== null && rv.rpe !== '')
+        ? Math.max(1, Math.min(10, Math.round(Number(rv.rpe))))
+        : null;
       run(
         `INSERT INTO training_lesson_reviews
-          (id, plan_lesson_id, plan_id, student_id, attend, module_scores_json, rpe, homework, feedback, report_snapshot_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          (id, plan_lesson_id, plan_id, student_id, attend, module_scores_json, prev_scores_json, rpe, homework, feedback, report_snapshot_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(plan_lesson_id, student_id) DO UPDATE SET
            attend = excluded.attend,
            module_scores_json = excluded.module_scores_json,
+           prev_scores_json = excluded.prev_scores_json,
            rpe = excluded.rpe,
            homework = excluded.homework,
            feedback = excluded.feedback,
            report_snapshot_id = excluded.report_snapshot_id`,
         [
-          rvId, lessonId, planId, sid, attend, JSON.stringify(attend === 'present' ? scoresToApply : {}),
+          rvId, lessonId, planId, sid, attend,
+          JSON.stringify(attend === 'present' ? scoresToApply : {}),
+          prevScores ? JSON.stringify(prevScores) : null,
           rpeVal, rv.homework ? String(rv.homework) : '', rv.feedback ? String(rv.feedback) : '', snapId, ts
         ]
       );
@@ -756,17 +907,92 @@ function completePlanLesson(planId, lessonId, payload) {
 
   meta.bump();
   return {
-    plan: getPlanDetail(planId),
+    plan: getPlanDetail(planId, user),
     generatedSnapshots
   };
 }
 
-function addStudentsToPlan(planId, studentIds) {
-  requirePlan(planId);
+function reopenPlanLesson(planId, lessonId, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const plan = requirePlan(planId, user);
+  const row = requirePlanLesson(planId, lessonId);
+  if (row.status !== 'completed') {
+    throw new HttpError(409, 'LESSON_NOT_COMPLETED', '该课次尚未结算完成，无需解锁');
+  }
+  const cfg = v3Curriculum.getConfig(userForPlan(plan, user));
+  const reviews = all('SELECT * FROM training_lesson_reviews WHERE plan_lesson_id = ?', [lessonId]);
+  const previousReviews = reviews.map(rv => ({
+    studentId: rv.student_id,
+    attend: rv.attend,
+    moduleScores: JSON.parse(rv.module_scores_json || '{}'),
+    rpe: rv.rpe,
+    homework: rv.homework || '',
+    feedback: rv.feedback || ''
+  }));
+  const ts = TS();
+
+  transaction(() => {
+    for (const rv of reviews) {
+      if (rv.attend === 'present') {
+        run(
+          `UPDATE training_plan_students SET used_lessons = MAX(0, used_lessons - 1) WHERE plan_id = ? AND student_id = ?`,
+          [planId, rv.student_id]
+        );
+        const prevScores = rv.prev_scores_json ? JSON.parse(rv.prev_scores_json) : null;
+        const applied = JSON.parse(rv.module_scores_json || '{}');
+        const modCodes = prevScores ? Object.keys(prevScores) : Object.keys(applied);
+        for (const code of modCodes) {
+          if (prevScores && prevScores[code] !== undefined) {
+            run(
+              `UPDATE student_module_scores
+               SET score = ?, practice_count = MAX(0, practice_count - 1), updated_at = ?
+               WHERE student_id = ? AND module_code = ?`,
+              [prevScores[code], ts, rv.student_id, code]
+            );
+          } else {
+            run(
+              `UPDATE student_module_scores
+               SET practice_count = MAX(0, practice_count - 1), updated_at = ?
+               WHERE student_id = ? AND module_code = ?`,
+              [ts, rv.student_id, code]
+            );
+          }
+        }
+        const liveAfter = v3StudentReports.getLiveAssessment(rv.student_id, cfg);
+        run(
+          'UPDATE students SET tech_score = ?, updated_at = ? WHERE id = ?',
+          [Math.round((liveAfter.overallScore / 2) * 10) / 10, ts, rv.student_id]
+        );
+        if (rv.report_snapshot_id) {
+          run('DELETE FROM student_report_snapshots WHERE id = ? AND student_id = ?', [rv.report_snapshot_id, rv.student_id]);
+        }
+      }
+    }
+    run('DELETE FROM training_lesson_reviews WHERE plan_lesson_id = ?', [lessonId]);
+    run(
+      `UPDATE training_plan_lessons
+       SET status = 'planned', lesson_plan_snapshot_json = NULL, completed_at = NULL, updated_at = ?
+       WHERE id = ?`,
+      [ts, lessonId]
+    );
+    resequencePlanLessons(planId);
+  });
+
+  meta.bump();
+  return {
+    reopened: true,
+    previousReviews,
+    plan: getPlanDetail(planId, user)
+  };
+}
+
+function addStudentsToPlan(planId, studentIds, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requirePlan(planId, user);
   const ids = Array.isArray(studentIds) ? [...new Set(studentIds.filter(Boolean))] : [];
   if (!ids.length) throw new HttpError(422, 'INVALID_PLAN', '请选择要加入的学员');
   for (const sid of ids) {
-    v3StudentReports.requireStudent(sid);
+    v3StudentReports.requireStudent(sid, user);
     run(
       `INSERT OR IGNORE INTO training_plan_students (plan_id, student_id, used_lessons) VALUES (?, ?, 0)`,
       [planId, sid]
@@ -776,19 +1002,31 @@ function addStudentsToPlan(planId, studentIds) {
   const pkg = countRow.c === 1 ? 'solo' : countRow.c <= 6 ? 'small' : 'large';
   run('UPDATE training_plans SET package_type = ?, updated_at = ? WHERE id = ?', [pkg, TS(), planId]);
   meta.bump();
-  return getPlanDetail(planId);
+  return getPlanDetail(planId, user);
+}
+
+function deletePlan(planId, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requirePlan(planId, user);
+  const ts = TS();
+  run('UPDATE training_plans SET deleted_at = ?, updated_at = ? WHERE id = ?', [ts, ts, planId]);
+  meta.bump();
+  return { deleted: true };
 }
 
 module.exports = {
   listPlans,
   getPlanDetail,
   createPlan,
+  deletePlan,
   getLessonDetail,
   updatePlanLesson,
   insertPlanLesson,
   deletePlanLesson,
   reorderPlanLessons,
   extendPlan,
+  shiftPlanDates,
   completePlanLesson,
+  reopenPlanLesson,
   addStudentsToPlan
 };

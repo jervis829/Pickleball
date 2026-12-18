@@ -165,7 +165,12 @@
     return lines;
   }
 
-  function drawHeaderFooter(g, title, subtitle, pageNo, totalPages, footerNote) {
+  function drawHeaderFooter(g, title, subtitle, pageNo, totalPages, footerNote, brand) {
+    const b = brand || {};
+    const brandTop = [b.brandTitle || '匹克球教练工作室', b.coachName ? `主理教练：${b.coachName}` : '', b.certification || '']
+      .filter(Boolean).join(' · ');
+    const brandFoot = [b.coachName ? `执教：${b.coachName}` : '', b.wechatId ? `预约/咨询微信：${b.wechatId}` : '', b.brandFooter || '']
+      .filter(Boolean).join(' ｜ ');
     // Top Accent Bar
     g.fillStyle = '#111827';
     g.fillRect(0, 0, PAGE_PX_W, 132);
@@ -174,7 +179,7 @@
 
     g.fillStyle = '#D8F35A';
     g.font = `600 18px ${FONT_MONO}`;
-    g.fillText('PICKLEBALL ACADEMY · 学员成长评估报告', 72, 46);
+    g.fillText(brandTop || '匹克球教练工作室 · 学员成长评估报告', 72, 46);
 
     g.fillStyle = '#FFFFFF';
     g.font = `700 34px ${FONT_SANS}`;
@@ -196,7 +201,7 @@
 
     g.fillStyle = '#6B7280';
     g.font = `400 18px ${FONT_SANS}`;
-    g.fillText(footerNote || '匹克球教学管理平台 V3.0 · 本报告仅供教学阶段反馈与个人成长追踪参考', 72, PAGE_PX_H - 46);
+    g.fillText(brandFoot || footerNote || '匹克球独立教练专业评估报告 · 本报告仅供教学反馈与个人成长追踪参考', 72, PAGE_PX_H - 46);
     g.textAlign = 'right';
     g.font = `500 18px ${FONT_MONO}`;
     g.fillText(`第 ${pageNo} / ${totalPages} 页`, PAGE_PX_W - 72, PAGE_PX_H - 46);
@@ -388,7 +393,7 @@
     return {
       student: s,
       ageGroupName: opts.ageGroupName || s.fitnessAgeGroup,
-      triggerLabel: opts.triggerLabel || '报告快照',
+      triggerLabel: opts.triggerLabel || '成长记录',
       reportDate: (curSnap && curSnap.createdAt ? curSnap.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10)),
       curriculumVersion: (curSnap && curSnap.curriculumVersion) || live.curriculumVersion || '2.2.0',
       summaryNote: (curSnap && curSnap.summaryNote) || '',
@@ -418,6 +423,7 @@
     const totalPages = 1 + modPages.length;
     const pages = [];
 
+    const brand = opts.brand || (opts.report && opts.report.coachBrand) || {};
     // Page 1: Overview + 7-Category Progress + 7-Axis Radar + Highlights
     {
       const { canvas, g } = makeA4Canvas();
@@ -426,7 +432,9 @@
         '匹克球技术类别能力评估报告',
         `日期 ${model.reportDate} · 大纲 V${model.curriculumVersion}`,
         1,
-        totalPages
+        totalPages,
+        null,
+        brand
       );
 
       let y = drawStudentBanner(g, 162, model.student, model.ageGroupName, [
@@ -450,7 +458,7 @@
       g.fillText('一、7 大技术类别 0–10 分能力评估与雷达分布', 72, y + 32);
       g.fillStyle = '#64748B';
       g.font = `400 18px ${FONT_SANS}`;
-      g.fillText(`快照类型：${model.triggerLabel} · 评分结构：初阶必练 6 分 + 进阶选修前 K 项 4 分（折算为 10 分制）`, 72, y + 62);
+      g.fillText(`记录类型：${model.triggerLabel} · 评分结构：基础必学 6 分 + 进阶选修 4 分（折算为 10 分制）`, 72, y + 62);
       y += 84;
 
       // Left column: 7 Category Bars (x: 72..750)
@@ -521,7 +529,7 @@
       if (model.hasCompare) {
         lx += 185;
         g.fillStyle = '#2563EB'; g.fillRect(lx, ly - 13, 24, 4);
-        g.fillStyle = '#1E293B'; g.fillText('对比历史快照', lx + 32, ly);
+        g.fillStyle = '#1E293B'; g.fillText('对比历史记录', lx + 32, ly);
       }
 
       // Highlights / Coaching Feedback Box at bottom of Page 1
@@ -541,11 +549,11 @@
         noteLines.push(`• 伤病安全提示：${model.student.injury}`);
       }
       if (model.summaryNote) {
-        noteLines.push(`• 本次快照说明：${model.summaryNote}`);
+        noteLines.push(`• 本次记录说明：${model.summaryNote}`);
       }
       if (model.improvedModules.length) {
         const topUp = model.improvedModules.slice(0, 4).map(m => `${m.code} ${m.title}(${m.prev}→${m.cur})`).join('；');
-        noteLines.push(`• 较对比基线显著提升：${topUp}`);
+        noteLines.push(`• 较对比记录显著提升：${topUp}`);
       } else {
         noteLines.push(`• 已掌握技术模块：${model.masteredCount}/${model.totalModules} 项（达到 2 分及以上即基本掌握）。`);
       }
@@ -576,7 +584,9 @@
         `${model.student.name} · 全大纲技术模块明细表`,
         `共 ${model.modules.length} 项模块 · 0~5 分量表`,
         2 + idx,
-        totalPages
+        totalPages,
+        null,
+        brand
       );
 
       let y = 166;
@@ -676,6 +686,7 @@
       ? order.map(k => ((model.prev.dimensions || []).find(d => d.key === k) || { score: null }).score)
       : null;
 
+    const brand = opts.brand || (opts.report && opts.report.coachBrand) || {};
     const { canvas, g } = makeA4Canvas();
     drawHeaderFooter(
       g,
@@ -683,7 +694,8 @@
       `测评日期 ${f.testDate} · ${model.genderName} / ${model.ageGroupName}`,
       1,
       1,
-      '本测评按教练参考常模与年龄/性别分层换算，仅作教学负荷适配与纵向对比，不作医疗诊断依据。'
+      '本测评按同龄同性别参考标准换算，仅作教学节奏适配与前后进步对比，不作医疗诊断依据。',
+      brand
     );
 
     let y = drawStudentBanner(g, 162, model.student, model.ageGroupName, [
@@ -693,10 +705,10 @@
         color: '#3F6212'
       },
       {
-        label: model.hasCompare ? `较 ${model.prev.testDate} 变化` : '课堂建议 RPE 上限',
+        label: model.hasCompare ? `较 ${model.prev.testDate} 变化` : '课堂节奏建议',
         value: model.hasCompare
           ? `${model.totalDelta >= 0 ? '+' : ''}${model.totalDelta}分`
-          : `≤ ${f.rpeCap || 7}/10`,
+          : ((f.rpeCap || 7) <= 5 ? '温和适龄 · 多歇' : '节奏均衡 · 循序渐进'),
         color: model.hasCompare ? (model.totalDelta >= 0 ? '#15803D' : '#DC2626') : '#1D4ED8'
       }
     ]);
@@ -781,7 +793,7 @@
     roundRect(g, 72, py, PAGE_PX_W - 144, boxH, 14, '#EFF6FF', '#93C5FD');
     g.fillStyle = '#1E3A8A';
     g.font = `700 23px ${FONT_SANS}`;
-    g.fillText('二、60 分钟课堂适配方案、居家零器械处方与安全提示', 98, py + 40);
+    g.fillText('二、60 分钟课堂适配方案、居家零器械练习建议与安全提示', 98, py + 40);
 
     let ty = py + 76;
     g.fillStyle = '#0F172A';
@@ -793,7 +805,7 @@
         lines.push(`  居家练习：${h.homeTip}`);
       }
     } else {
-      lines.push('• 当前 6 维体能表现均衡良好（无 <55 分短板维度），课堂保持常规热身与渐进对抗即可。');
+      lines.push('• 当前 6 维体能表现均衡良好（无 <60 分短板维度），课堂保持常规热身与进阶步法训练即可。');
     }
     for (const sn of (f.safetyNotes || [])) {
       lines.push(`• 安全提示：${sn}`);
@@ -818,74 +830,210 @@
   }
 
   /* ==================== 5. 独立分享版单文件 HTML 生成器 ==================== */
+  function buildSvgRadarFallback(axes, vals, prevVals, maxVal, refVal) {
+    const n = axes.length || 6;
+    const cx = 170, cy = 165, r = 104;
+    const pt = (i, v) => {
+      const a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+      const ratio = Math.max(0.05, Math.min(1, (Number(v) || 0) / (maxVal || 10)));
+      return [cx + Math.cos(a) * r * ratio, cy + Math.sin(a) * r * ratio];
+    };
+    const poly = (arr) => arr.map((v, i) => pt(i, v).map(x => x.toFixed(1)).join(',')).join(' ');
+    const rings = [0.25, 0.5, 0.75, 1].map(lv => `<polygon points="${poly(axes.map(() => maxVal * lv))}" fill="none" stroke="#cbd5e1" stroke-width="1"/>`).join('');
+    const spokes = axes.map((ax, i) => {
+      const [x, y] = pt(i, maxVal);
+      const [lx, ly] = pt(i, maxVal * 1.22);
+      const isSkipped = vals[i] == null;
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#cbd5e1" stroke-width="1"/>`
+        + `<text x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" font-size="11" font-weight="600" fill="${isSkipped ? '#d97706' : '#1e293b'}" text-anchor="middle">${esc(ax.length > 6 ? ax.slice(0, 6) : ax)}${isSkipped ? '(跳)' : ''}</text>`;
+    }).join('');
+    const refPoly = refVal ? `<polygon points="${poly(axes.map(() => refVal))}" fill="none" stroke="#d97706" stroke-dasharray="4 3" stroke-width="1.5"/>` : '';
+    const prevPoly = Array.isArray(prevVals) && prevVals.some(v => v != null)
+      ? `<polygon points="${poly(prevVals.map(v => v == null ? 0 : v))}" fill="none" stroke="#2563eb" stroke-dasharray="3 3" stroke-width="1.5"/>` : '';
+    const mainPoly = `<polygon points="${poly(vals.map(v => v == null ? 0 : v))}" fill="rgba(132,204,22,0.24)" stroke="#4d7c0f" stroke-width="2.5"/>`;
+    const dots = vals.map((v, i) => {
+      if (v == null) return '';
+      const [x, y] = pt(i, v);
+      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="#4d7c0f"/>`;
+    }).join('');
+    return `<svg viewBox="0 0 340 330" width="320" height="310" xmlns="http://www.w3.org/2000/svg">${rings}${spokes}${refPoly}${prevPoly}${mainPoly}${dots}</svg>`;
+  }
+
+  function renderBrandCardHtml(brand) {
+    const b = brand || {};
+    if (!b.coachName && !b.brandTitle && !b.wechatId && !b.certification && !b.brandFooter) return '';
+    return `<div class="sec brand-bar" style="background:#f8fafc;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px">
+      <div>
+        <div style="font-weight:700;font-size:15px;color:#0f172a">${esc(b.brandTitle || '匹克球教练工作室')}${b.coachName ? ` · ${esc(b.coachName)}` : ''}</div>
+        <div style="font-size:12.5px;color:#475569">${[b.certification, b.homeCity, b.brandFooter].filter(Boolean).map(esc).join(' · ') || '独立匹克球认证教练专业教学档案'}</div>
+      </div>
+      ${b.wechatId ? `<div style="background:#ecfccb;border:1px solid #bef264;color:#3f6212;padding:6px 12px;border-radius:99px;font-size:13px;font-weight:600">预约/咨询微信：<code>${esc(b.wechatId)}</code></div>` : ''}
+    </div>`;
+  }
+
   function buildTechnicalReportHtml(opts) {
     const model = buildTechnicalReportModel(opts);
-    const radarSvg = opts.radarSvg || '';
+    const brand = opts.brand || (opts.report && opts.report.coachBrand) || {};
+    const radarSvg = opts.radarSvg || buildSvgRadarFallback(
+      model.catRows.map(c => c.name),
+      model.catRows.map(c => c.score),
+      model.hasCompare ? model.catRows.map(c => c.prevScore) : null,
+      10, 6
+    );
     const scoreLabels = opts.scoreLabels || { 0: '0·不会', 1: '1·初步建立', 2: '2·基本掌握', 3: '3·稳定应用', 4: '4·实战应用', 5: '5·灵活运用' };
+    const practicedMods = model.modules.filter(m => Number(m.score) > 0 || Number(m.practiceCount) > 0);
+    const collapseZero = opts.beginnerCollapse !== false && practicedMods.length > 0 && practicedMods.length <= 12;
+    const renderRows = (rows) => rows.map(m => `<tr><td><code>${esc(m.code)}</code></td><td>${m.track === 'basic' ? '初阶' : esc(m.track)}</td><td>${esc(m.title)}</td><td>${esc(scoreLabels[Number(m.score) || 0] || `${m.score}分`)}</td></tr>`).join('');
+    const unpracticedMods = collapseZero ? model.modules.filter(m => !(Number(m.score) > 0 || Number(m.practiceCount) > 0)) : [];
+    const promoHref = brand.inviteCode ? `/c/${encodeURIComponent(brand.inviteCode)}` : '';
+
     return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(model.student.name)} - 匹克球技术类别能力评估报告</title>
 <style>
-body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:24px;line-height:1.6}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));line-height:1.6}
 .wrap{max-width:920px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.06)}
-.head{background:#111827;color:#fff;padding:24px 28px;border-bottom:4px solid #84cc16}
+.head{background:#111827;color:#fff;padding:22px 24px;border-bottom:4px solid #84cc16}
 .head .k{color:#d8f35a;font-size:12px;letter-spacing:.1em;font-family:monospace}
-.head h1{margin:6px 0 4px;font-size:22px}
+.head h1{margin:6px 0 4px;font-size:21px}
 .sub{color:#cbd5e1;font-size:13px}
-.sec{padding:20px 28px;border-bottom:1px solid #f1f5f9}
+.sec{padding:18px 24px;border-bottom:1px solid #f1f5f9}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
 .bar-card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .bar{height:8px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%;background:#84cc16}
 .chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#ecfccb;color:#3f6212;font-weight:600}
-table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc}
-@media(max-width:720px){.grid{grid-template-columns:1fr}}
+.tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+details summary{cursor:pointer;color:#3f6212;font-weight:600;padding:10px 0;font-size:13.5px}
+.cta-bar{background:#f7fee7;border-top:1px solid #d9f99d;padding:14px 24px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.cta-btn{display:inline-block;background:#65a30d;color:#fff;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:99px;font-size:13px}
+svg{max-width:100%;height:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:440px}th,td{padding:8px 10px;border-bottom:1px solid #e2e8f0;text-align:left}th{background:#f8fafc;white-space:nowrap}
+@media(max-width:720px){body{padding:8px 8px calc(20px + env(safe-area-inset-bottom))}.grid{grid-template-columns:1fr}.sec,.head,.cta-bar{padding:14px 16px}.head h1{font-size:18px}}
 </style></head><body>
 <div class="wrap">
-  <div class="head"><div class="k">PICKLEBALL ACADEMY · V${esc(model.curriculumVersion)}</div>
+  <div class="head"><div class="k">${esc((brand.brandTitle || '匹克球教练工作室').toUpperCase())} · V${esc(model.curriculumVersion)}</div>
     <h1>${esc(model.student.name)} · 技术类别能力评估报告</h1>
     <div class="sub">生成日期：${esc(model.reportDate)} · ${esc(model.triggerLabel)} · 综合均分：<strong>${model.overallScore.toFixed(1)} / 10</strong>${model.hasCompare ? `（较 ${esc(model.prevDate)} ${model.overallDelta >= 0 ? '+' : ''}${model.overallDelta.toFixed(1)}）` : ''}</div>
   </div>
+  ${renderBrandCardHtml(brand)}
   <div class="sec grid">
     <div>${model.catRows.map(c => `<div class="bar-card"><div style="display:flex;justify-content:space-between"><strong>${esc(c.name)}</strong><span class="chip">${Number(c.score).toFixed(1)} / 10</span></div><div class="bar"><i style="width:${Math.min(100, c.score * 10)}%"></i></div><small style="color:#475569">初阶掌握 ${c.basicMastered}/${c.basicTotal} · 进阶涉猎 ${c.advLearned}/${c.advTotal}</small></div>`).join('')}</div>
     <div style="text-align:center">${radarSvg.replace(/var\(--text\)/g, '#0f172a').replace(/var\(--accent\)/g, '#4d7c0f').replace(/var\(--warn\)/g, '#d97706').replace(/rgba\(255,255,255,0\.1[12]\)/g, '#cbd5e1')}</div>
   </div>
-  <div class="sec"><h3>全大纲技术模块明细（共 ${model.modules.length} 项）</h3>
-    <table><thead><tr><th>编号</th><th>赛道</th><th>模块名称</th><th>等级</th></tr></thead>
-    <tbody>${model.modules.map(m => `<tr><td><code>${esc(m.code)}</code></td><td>${m.track === 'basic' ? '初阶' : esc(m.track)}</td><td>${esc(m.title)}</td><td>${esc(scoreLabels[Number(m.score) || 0] || `${m.score}分`)}</td></tr>`).join('')}</tbody></table>
+  <div class="sec"><h3>${collapseZero ? `已学/已练技术模块明细（${practicedMods.length} 项）` : `全大纲技术模块明细（共 ${model.modules.length} 项）`}</h3>
+    <div class="tbl-wrap"><table><thead><tr><th>编号</th><th>赛道</th><th>模块名称</th><th>等级</th></tr></thead>
+    <tbody>${renderRows(collapseZero ? practicedMods : model.modules)}</tbody></table></div>
+    ${collapseZero && unpracticedMods.length ? `<details><summary>展开查看其余 ${unpracticedMods.length} 项待解锁大纲模块（共 ${model.modules.length} 项）</summary><div class="tbl-wrap"><table><thead><tr><th>编号</th><th>赛道</th><th>模块名称</th><th>等级</th></tr></thead><tbody>${renderRows(unpracticedMods)}</tbody></table></div></details>` : ''}
   </div>
+  ${promoHref ? `<div class="cta-bar"><div style="font-size:13px;color:#3f6212"><strong>球友同款体验课 / 体能测评预约</strong><br><span style="color:#475569">${esc(brand.promoHeadline || '查看教练档期并预约线下体验')}</span></div><a class="cta-btn" href="${promoHref}">查看教练名片</a></div>` : ''}
+</div></body></html>`;
+  }
+
+  function buildLessonReportHtml(opts) {
+    const rpt = opts.report || {};
+    const stu = opts.student || rpt.student || {};
+    const brand = opts.brand || rpt.coachBrand || {};
+    const lc = opts.lessonCard || rpt.lessonCard || {};
+    const scoreLabels = opts.scoreLabels || { 0: '0·不会', 1: '1·初步建立', 2: '2·基本掌握', 3: '3·稳定应用', 4: '4·实战应用', 5: '5·灵活运用' };
+    const mods = Array.isArray(lc.practicedModules) ? lc.practicedModules : [];
+    const promoHref = brand.inviteCode ? `/c/${encodeURIComponent(brand.inviteCode)}` : '';
+    const pct = lc.totalModules ? Math.round(((lc.masteredCount || 0) / lc.totalModules) * 100) : 0;
+
+    return `<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(stu.name || '学员')} · 第${esc(lc.seq || '')}节课后成长小报</title>
+<style>
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));line-height:1.6}
+.wrap{max-width:680px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;box-shadow:0 12px 32px rgba(15,23,42,.08)}
+.head{background:linear-gradient(135deg,#111827 0%,#1e293b 100%);color:#fff;padding:22px 22px;border-bottom:4px solid #84cc16}
+.head .k{color:#d8f35a;font-size:12px;letter-spacing:.08em;font-family:monospace}
+.head h1{margin:6px 0 4px;font-size:21px}
+.sub{color:#cbd5e1;font-size:13px}
+.sec{padding:18px 22px;border-bottom:1px solid #f1f5f9}
+.mod-row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.delta{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12.5px;font-weight:700;background:#ecfccb;color:#3f6212}
+.quote{background:#eff6ff;border-left:4px solid #3b82f6;border-radius:8px;padding:12px 14px;font-size:14px;color:#1e3a8a}
+.hw{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;padding:12px 14px;font-size:13.5px;color:#166534}
+.bar{height:10px;background:#e2e8f0;border-radius:99px;overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;background:#65a30d}
+.cta-bar{background:#f7fee7;padding:14px 22px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.cta-btn{display:inline-block;background:#65a30d;color:#fff;text-decoration:none;font-weight:700;padding:8px 16px;border-radius:99px;font-size:13px}
+@media(max-width:600px){body{padding:8px}.sec,.head,.cta-bar{padding:14px 16px}.head h1{font-size:18px}}
+</style></head><body>
+<div class="wrap">
+  <div class="head">
+    <div class="k">${esc((brand.brandTitle || '匹克球教练工作室').toUpperCase())} · 课后成长小报</div>
+    <h1>${esc(stu.name || '学员')} · 第 ${esc(lc.seq || '-')} 节训练打卡</h1>
+    <div class="sub">上课日期：${esc((lc.completedDate || '').slice(0, 10) || '-')}${lc.venueName ? ` · 场馆：${esc(lc.venueName)}` : ''}${lc.minutes ? ` · ${esc(lc.minutes)}分钟` : ''}</div>
+  </div>
+  ${renderBrandCardHtml(brand)}
+  <div class="sec">
+    <h3 style="margin:0 0 10px;font-size:15px">${lc.attend === 'absent' ? '本节出勤记录：请假/缺席（未扣个人课时）' : '本节主练技能与掌握度'}</h3>
+    ${lc.attend === 'absent'
+      ? '<p style="color:#64748b;margin:0">本次课程未能到场，教练已为您保留课时，后续可安排顺延或补课。</p>'
+      : (mods.length ? mods.map(m => {
+        const diff = Number(m.after || 0) - Number(m.before || 0);
+        const beforeLbl = scoreLabels[Number(m.before) || 0] || `${m.before}分`;
+        const afterLbl = scoreLabels[Number(m.after) || 0] || `${m.after}分`;
+        return `<div class="mod-row">
+          <div><div style="font-weight:700;font-size:14.5px"><code>${esc(m.code)}</code> ${esc(m.title)}</div>
+            <div style="font-size:12.5px;color:#475569">${m.hasPrev ? `${esc(beforeLbl)} → <strong>${esc(afterLbl)}</strong>` : `当前等级：<strong>${esc(afterLbl)}</strong>`}</div>
+          </div>
+          <span class="delta">${diff > 0 ? `+${diff} 进阶` : esc(afterLbl)}</span>
+        </div>`;
+      }).join('') : `<div class="mod-row"><div><strong>${esc(lc.moduleCode || '')} ${esc(lc.moduleTitle || '')}</strong></div><span class="delta">已完成打卡</span></div>`)
+    }
+  </div>
+  ${lc.feedback || lc.coachNote ? `<div class="sec"><h3 style="margin:0 0 8px;font-size:15px">教练课堂点评</h3><div class="quote">${esc(lc.feedback || lc.coachNote)}</div></div>` : ''}
+  ${lc.homework ? `<div class="sec"><h3 style="margin:0 0 8px;font-size:15px">课后居家微练作业</h3><div class="hw">${esc(lc.homework)}</div></div>` : ''}
+  <div class="sec">
+    <div style="display:flex;justify-content:space-between;font-size:13.5px"><strong>课程体系总体掌握进度</strong><span>${esc(lc.masteredCount || 0)} / ${esc(lc.totalModules || 34)} 项（综合均分 ${Number(lc.overallScore || 0).toFixed(1)}/10）</span></div>
+    <div class="bar"><i style="width:${Math.min(100, pct)}%"></i></div>
+    ${lc.nextLesson ? `<div style="font-size:13px;color:#475569;margin-top:8px">📅 <strong>下节预告：</strong>第 ${esc(lc.nextLesson.seq)} 节「${esc(lc.nextLesson.moduleCode)} ${esc(lc.nextLesson.moduleTitle)}」${lc.nextLesson.plannedDate ? ` · ${esc(lc.nextLesson.plannedDate)}` : ''}${lc.nextLesson.startTime ? ` ${esc(lc.nextLesson.startTime)}` : ''}${lc.nextLesson.venueName ? ` · ${esc(lc.nextLesson.venueName)}` : ''}</div>` : ''}
+  </div>
+  ${promoHref ? `<div class="cta-bar"><div style="font-size:13px;color:#3f6212"><strong>觉得不错？推荐给球友一起练</strong><br><span style="color:#475569">${esc(brand.promoHeadline || '预约线下体验课或 6 维体能测评')}</span></div><a class="cta-btn" href="${promoHref}">预约教练体验课</a></div>` : ''}
 </div></body></html>`;
   }
 
   function buildFitnessReportHtml(opts) {
     const model = buildFitnessReportModel(opts);
     const f = model.latest;
-    const radarSvg = opts.radarSvg || '';
+    const brand = opts.brand || (opts.report && opts.report.coachBrand) || {};
+    const order = ['power', 'reaction', 'mobility', 'balance', 'flexibility', 'endurance'];
+    const dimsOrdered = order.map(k => (f.dimensions || []).find(d => d.key === k)).filter(Boolean);
+    const radarSvg = opts.radarSvg || buildSvgRadarFallback(
+      dimsOrdered.map(d => d.name),
+      dimsOrdered.map(d => d.score),
+      model.hasCompare ? order.map(k => ((model.prev.dimensions || []).find(d => d.key === k) || { score: null }).score) : null,
+      100, 60
+    );
     return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>${esc(model.student.name)} - 6 维零道具体能测评报告</title>
 <style>
-body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:24px;line-height:1.6}
+body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:16px 16px calc(24px + env(safe-area-inset-bottom));line-height:1.6}
 .wrap{max-width:920px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.06)}
-.head{background:#111827;color:#fff;padding:24px 28px;border-bottom:4px solid #84cc16}
+.head{background:#111827;color:#fff;padding:22px 24px;border-bottom:4px solid #84cc16}
 .head .k{color:#d8f35a;font-size:12px;letter-spacing:.1em;font-family:monospace}
-.head h1{margin:6px 0 4px;font-size:22px}
+.head h1{margin:6px 0 4px;font-size:21px}
 .sub{color:#cbd5e1;font-size:13px}
-.sec{padding:20px 28px;border-bottom:1px solid #f1f5f9}
+.sec{padding:18px 24px;border-bottom:1px solid #f1f5f9}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:center}
 .card{background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px}
 .chip{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#ecfccb;color:#3f6212;font-weight:600}
-@media(max-width:720px){.grid{grid-template-columns:1fr}}
+svg{max-width:100%;height:auto}
+@media(max-width:720px){body{padding:8px 8px calc(20px + env(safe-area-inset-bottom))}.grid{grid-template-columns:1fr}.sec,.head{padding:14px 16px}.head h1{font-size:18px}}
 </style></head><body>
 <div class="wrap">
-  <div class="head"><div class="k">PICKLEBALL COURT FITNESS · 6-DIM</div>
+  <div class="head"><div class="k">${esc((brand.brandTitle || '匹克球球场体能').toUpperCase())} · 6维测评</div>
     <h1>${esc(model.student.name)} · 6 维零道具体能测评报告</h1>
     <div class="sub">测评日期：${esc(f.testDate)} · ${esc(model.genderName)} / ${esc(model.ageGroupName)} · 综合指数：<strong>${f.totalIndex} / 100</strong></div>
   </div>
+  ${renderBrandCardHtml(brand)}
   <div class="sec grid">
     <div>${(f.dimensions || []).map(d => `<div class="card"><div style="display:flex;justify-content:space-between"><strong>${esc(d.name)}</strong><span class="chip">${d.skipped ? '安全跳过' : `${d.score}分 · ${esc(d.levelText)}`}</span></div><div style="font-size:13px;color:#475569;margin-top:4px">${d.skipped ? `跳过原因：${esc(d.skipReason)}` : `实测：${esc(d.rawValue)} ${esc(d.unit)}`}</div></div>`).join('')}</div>
     <div style="text-align:center">${radarSvg.replace(/var\(--text\)/g, '#0f172a').replace(/var\(--accent\)/g, '#4d7c0f').replace(/var\(--warn\)/g, '#d97706').replace(/rgba\(255,255,255,0\.1[12]\)/g, '#cbd5e1')}</div>
   </div>
-  <div class="sec"><h3>60 分钟课堂适配与居家处方</h3>
+  <div class="sec"><h3>60 分钟课堂适配与居家微练建议</h3>
     ${(f.trainingHints || []).length
       ? f.trainingHints.map(h => `<p><strong>${esc(h.dimName)}（${h.score}分）：</strong>${esc(h.classroomHint)}｜<em>居家练习：${esc(h.homeTip)}</em></p>`).join('')
       : '<p>当前 6 维体能发展均衡，保持常规热身与进阶步法训练即可。</p>'}
@@ -917,6 +1065,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei
     renderFitnessReportPages,
     buildTechnicalReportHtml,
     buildFitnessReportHtml,
+    buildLessonReportHtml,
     generateTechnicalPdfBlob(opts) {
       const { model, pages } = renderTechnicalReportPages(opts);
       const pdfBytes = buildPdfFromJpegPages(pages);

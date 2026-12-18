@@ -1,0 +1,14 @@
+.qr-canvas {
+  width: 240rpx;
+  height: 240rpx;
+  border-radius: 14rpx;
+  background: #ffffff;
+  flex-shrink: 0;
+}
+.lead-box {
+  background: #0f172a;
+  border: 2rpx solid rgba(148, 163, 184, 0.2);
+  border-radius: 14rpx;
+  padding: 18rpx;
+  margin-bottom: 14rpx;
+}

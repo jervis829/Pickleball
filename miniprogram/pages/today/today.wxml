@@ -1,0 +1,126 @@
+<view class="page-wrap">
+  <view class="notice notice-warn" wx:if="{{entitlement && entitlement.isExpired}}">
+    您的{{entitlement.tierLabel}}已到期，当前为只读保护模式；请前往「我的推广」续费或兑换激活码。
+  </view>
+
+  <view class="notice notice-accent" wx:if="{{newLeadsCount > 0}}" bindtap="goAccountLeads">
+    📥 您有 {{newLeadsCount}} 条球友体验课预约线索待跟进，点击处理 →
+  </view>
+
+  <!-- 球场 1 键快捷栏 -->
+  <view class="quick-bar">
+    <view class="quick-btn" bindtap="goQuickAddStudent">
+      <text class="quick-ico">➕</text>
+      <text class="quick-txt">建新学员</text>
+    </view>
+    <view class="quick-btn" bindtap="goQuickStopwatch">
+      <text class="quick-ico">⏱️</text>
+      <text class="quick-txt">球场秒表</text>
+    </view>
+    <view class="quick-btn" bindtap="goMyPromoCard">
+      <text class="quick-ico">🪪</text>
+      <text class="quick-txt">推广名片</text>
+    </view>
+    <view class="quick-btn" bindtap="goPlans">
+      <text class="quick-ico">📅</text>
+      <text class="quick-txt">去排课</text>
+    </view>
+  </view>
+
+  <view class="kpi-grid">
+    <view class="kpi-box" bindtap="goStudents">
+      <text class="kpi-val">{{studentCount}}</text>
+      <text class="kpi-lbl">在训学员</text>
+    </view>
+    <view class="kpi-box" bindtap="goPlans">
+      <text class="kpi-val">{{planCount}}</text>
+      <text class="kpi-lbl">活跃计划</text>
+    </view>
+    <view class="kpi-box">
+      <text class="kpi-val">{{todayLessons.length}}</text>
+      <text class="kpi-lbl">今日待上</text>
+    </view>
+  </view>
+
+  <!-- 今日待上课 -->
+  <view class="card">
+    <view class="card-head">
+      <text class="card-title">🔥 今日待上课次</text>
+      <text class="chip chip-accent">{{todayStr}}</text>
+    </view>
+    <view wx:if="{{loading}}" class="empty-box">正在同步今日课表…</view>
+    <view wx:elif="{{!todayLessons.length}}" class="empty-box" style="padding:26rpx 16rpx">
+      今日暂无排课，可看下方近期排课或点击「去排课」安排。
+    </view>
+    <view wx:else>
+      <view
+        wx:for="{{todayLessons}}"
+        wx:key="lessonId"
+        class="lesson-item lesson-today"
+        bindtap="openLesson"
+        data-plan="{{item.planId}}"
+        data-lesson="{{item.lessonId}}"
+      >
+        <view class="row-between" style="margin-bottom:8rpx">
+          <view class="row-wrap">
+            <text class="chip chip-accent mono">#{{item.seq}} {{item.moduleCode}}</text>
+            <text style="font-weight:700;font-size:30rpx">{{item.moduleTitle}}</text>
+          </view>
+          <text class="chip chip-ok">开始带课 →</text>
+        </view>
+        <view class="sub-text">
+          学员：{{item.studentNames}} · {{item.minutes}} 分钟{{item.startTime ? ' · 🕒 ' + item.startTime : ''}}{{item.venueName ? ' · 📍 ' + item.venueName : ''}}
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 近期后续排课 -->
+  <view class="card" wx:if="{{laterLessons.length}}">
+    <view class="card-head">
+      <text class="card-title">📆 近期后续排课 ({{laterLessons.length}})</text>
+    </view>
+    <view
+      wx:for="{{laterLessons}}"
+      wx:key="lessonId"
+      class="lesson-item"
+      bindtap="openLesson"
+      data-plan="{{item.planId}}"
+      data-lesson="{{item.lessonId}}"
+    >
+      <view class="row-between" style="margin-bottom:6rpx">
+        <view class="row-wrap">
+          <text class="chip mono">#{{item.seq}} {{item.moduleCode}}</text>
+          <text style="font-weight:700">{{item.moduleTitle}}</text>
+        </view>
+        <text class="chip">{{item.dateLabel}} · {{item.minutes}}'</text>
+      </view>
+      <view class="sub-text">
+        {{item.studentNames}}{{item.venueName ? ' · 📍 ' + item.venueName : ''}}{{item.startTime ? ' · ' + item.startTime : ''}}
+      </view>
+    </view>
+  </view>
+
+  <!-- 近期已完课（方便课后补发单课成长小报） -->
+  <view class="card" wx:if="{{recentDoneLessons.length}}">
+    <view class="card-head">
+      <text class="card-title">✅ 近期已完课（发小报 / 重评）</text>
+    </view>
+    <view
+      wx:for="{{recentDoneLessons}}"
+      wx:key="lessonId"
+      class="lesson-item"
+      bindtap="openLesson"
+      data-plan="{{item.planId}}"
+      data-lesson="{{item.lessonId}}"
+    >
+      <view class="row-between">
+        <view class="row-wrap">
+          <text class="chip chip-ok mono">#{{item.seq}} {{item.moduleCode}}</text>
+          <text style="font-weight:600">{{item.moduleTitle}}</text>
+        </view>
+        <text class="sub-text">{{item.studentNames}} →</text>
+      </view>
+    </view>
+  </view>
+</view>

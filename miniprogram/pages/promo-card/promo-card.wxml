@@ -1,0 +1,78 @@
+<view class="page-wrap">
+  <view wx:if="{{loading}}" class="empty-box">正在加载教练名片…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="notice notice-warn">{{error}}</view>
+  </view>
+  <view wx:elif="{{card}}">
+    <view class="card hero">
+      <text class="chip chip-accent">{{card.brandTitle}}</text>
+      <view class="hero-name">{{card.coachName}} · 匹克球认证教练</view>
+      <view class="sub-text">{{card.certification}}{{card.homeCity ? ' · ' + card.homeCity : ''}}</view>
+      <view class="hero-hl">{{card.promoHeadline}}</view>
+    </view>
+
+    <view class="kpi-grid">
+      <view class="kpi-box">
+        <text class="kpi-val">{{card.stats.curriculumModules}}项</text>
+        <text class="kpi-lbl">系统技术模块</text>
+      </view>
+      <view class="kpi-box">
+        <text class="kpi-val">6维度</text>
+        <text class="kpi-lbl">球场体能测评</text>
+      </view>
+      <view class="kpi-box">
+        <text class="kpi-val">{{card.stats.completedLessons}}节</text>
+        <text class="kpi-lbl">累计执教交付</text>
+      </view>
+    </view>
+
+    <view class="card">
+      <view wx:if="{{card.promoVenues}}" style="margin-bottom:12rpx">
+        📍 <text style="font-weight:700">常驻场馆：</text>{{card.promoVenues}}
+      </view>
+      <view wx:if="{{card.wechatId}}" class="row-between" style="margin-bottom:14rpx">
+        <text>💬 <text style="font-weight:700">教练微信：</text><text class="mono">{{card.wechatId}}</text></text>
+        <button class="btn btn-sm" bindtap="copyWechat">复制微信</button>
+      </view>
+      <view class="row-wrap">
+        <text wx:for="{{card.categories}}" wx:key="id" class="chip chip-accent">{{item.name}}</text>
+      </view>
+    </view>
+
+    <view class="card" wx:if="{{!submitted}}">
+      <view class="card-head"><text class="card-title">预约线下体验课 / 首次 6 维测评</text></view>
+      <view class="field">
+        <text class="field-label">您的称呼 *</text>
+        <input class="input" placeholder="如：张先生 / Lily" value="{{form.name}}" bindinput="onInput" data-k="name" />
+      </view>
+      <view class="field">
+        <text class="field-label">手机号或微信号 *</text>
+        <input class="input" placeholder="方便教练联系确认时间与场地" value="{{form.contact}}" bindinput="onInput" data-k="contact" />
+      </view>
+      <view class="field">
+        <text class="field-label">意向课程类型</text>
+        <picker range="{{interestOpts}}" range-key="label" value="{{interestIdx}}" bindchange="onInterestChange">
+          <view class="picker-box">{{interestOpts[interestIdx].label}}</view>
+        </picker>
+      </view>
+      <view class="field">
+        <text class="field-label">球拍背景与方便场馆（选填）</text>
+        <input class="input" placeholder="如：羽毛球3年 / 周末虹口球馆" value="{{form.racketBg}}" bindinput="onInput" data-k="racketBg" />
+      </view>
+      <view class="field">
+        <text class="field-label">补充说明（选填）</text>
+        <textarea class="textarea" placeholder="希望提升的技术方向或方便时段" value="{{form.note}}" bindinput="onInput" data-k="note" />
+      </view>
+      <button class="btn btn-primary btn-block" loading="{{submitting}}" bindtap="submitLead">提交预约信息</button>
+    </view>
+
+    <view class="card" wx:else>
+      <view class="notice notice-accent">
+        ✅ 预约信息已发送给 {{card.coachName}}！教练收到提醒后会尽快与您联系确认场地时间。
+      </view>
+      <button class="btn btn-sm" bindtap="resetForm">再为朋友预约一位</button>
+    </view>
+
+    <button class="btn btn-block" open-type="share">转发名片给球友</button>
+  </view>
+</view>

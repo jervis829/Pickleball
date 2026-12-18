@@ -1,0 +1,225 @@
+<view class="page-wrap" wx:if="{{student}}">
+  <view class="card">
+    <view class="row-between" style="margin-bottom:10rpx">
+      <view>
+        <text class="card-title">{{student.name}}</text>
+        <view class="sub-text">{{genderLabel}} · 目标 {{student.target}}{{student.venueName ? ' · 📍' + student.venueName : ''}}</view>
+      </view>
+      <text class="chip chip-accent mono">{{overallScoreText}} / 10</text>
+    </view>
+    <view class="sub-text" wx:if="{{student.injury}}" style="color:#fbbf24;margin-bottom:12rpx">⚠️ 伤病提示：{{student.injury}}</view>
+
+    <view class="row-wrap">
+      <button class="btn btn-sm {{tab==='tech'?'btn-primary':''}}" bindtap="setTab" data-t="tech">技术评估 ({{categories.length}})</button>
+      <button class="btn btn-sm {{tab==='fitness'?'btn-primary':''}}" bindtap="setTab" data-t="fitness">6维体能与秒表</button>
+      <button class="btn btn-sm" bindtap="toggleEdit">{{editing ? '取消编辑' : '编辑档案'}}</button>
+      <button class="btn btn-sm btn-danger" bindtap="deleteStudent">删除</button>
+    </view>
+  </view>
+
+  <!-- 编辑学员档案 -->
+  <view class="card" wx:if="{{editing}}">
+    <view class="card-head"><text class="card-title">编辑学员档案</text></view>
+    <view class="field">
+      <text class="field-label">姓名</text>
+      <input class="input" value="{{editForm.name}}" bindinput="onEditInput" data-k="name" />
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">常约场馆</text>
+        <input class="input" value="{{editForm.venueName}}" bindinput="onEditInput" data-k="venueName" />
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">目标水平</text>
+        <input class="input" value="{{editForm.target}}" bindinput="onEditInput" data-k="target" />
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">伤病 / 关节禁忌</text>
+      <input class="input" value="{{editForm.injury}}" bindinput="onEditInput" data-k="injury" />
+    </view>
+    <button class="btn btn-primary btn-block" bindtap="saveEditStudent">保存档案修改</button>
+  </view>
+
+  <!-- Tab 1: 技术评估 -->
+  <view wx:if="{{tab==='tech'}}">
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">7 大技术类别能力雷达</text>
+        <button class="btn btn-primary btn-sm" bindtap="createAndCopyShare" data-type="tech">生成微信分享</button>
+      </view>
+
+      <canvas type="2d" id="techRadar" class="radar-canvas"></canvas>
+
+      <view class="notice notice-accent" wx:if="{{shareUrl}}">
+        <view style="margin-bottom:10rpx">已生成微信只读分享短链：<text class="mono">{{shareUrl}}</text></view>
+        <view class="row-wrap">
+          <button class="btn btn-sm btn-primary" open-type="share">直接转发小程序报告卡片</button>
+          <button class="btn btn-sm" bindtap="copyShareUrl">复制网页链接</button>
+        </view>
+      </view>
+
+      <view wx:for="{{categories}}" wx:key="id" style="margin-bottom:14rpx">
+        <view class="row-between" style="margin-bottom:6rpx">
+          <text style="font-weight:600">{{item.name}}</text>
+          <text class="mono" style="color:#bef264;font-weight:700">{{item.scoreText}} / 10</text>
+        </view>
+        <view class="bar-bg"><view class="bar-fill" style="width:{{item.pct}}%"></view></view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">模块评分 (0~5分)</text>
+        <button class="btn btn-sm {{batchMode ? 'btn-primary' : ''}}" bindtap="toggleBatchMode">
+          {{batchMode ? '批量中(' + batchCount + ')' : '批量调分'}}
+        </button>
+      </view>
+      <view class="sub-text" style="margin-bottom:12rpx">0未学 · 1了解 · 2初步 · 3熟练 · 4精通 · 5稳定</view>
+      <view class="row-wrap" style="margin-bottom:14rpx">
+        <text class="chip {{modFilter==='practiced'?'chip-accent':''}}" bindtap="setModFilter" data-f="practiced">已练 {{practicedModCount}}</text>
+        <text class="chip {{modFilter==='pending'?'chip-accent':''}}" bindtap="setModFilter" data-f="pending">待解锁 {{pendingModCount}}</text>
+        <text class="chip {{modFilter==='all'?'chip-accent':''}}" bindtap="setModFilter" data-f="all">全部 {{modules.length}}</text>
+      </view>
+      <button wx:if="{{batchMode && batchCount > 0}}" class="btn btn-primary btn-block" style="margin-bottom:16rpx" bindtap="commitBatchScores">
+        一次提交 {{batchCount}} 项模块改分
+      </button>
+
+      <view wx:for="{{visibleModules}}" wx:key="code" class="mod-row">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <view class="row-wrap">
+            <text class="chip {{item.track==='basic'?'chip-accent':'chip-info'}} mono">{{item.code}}</text>
+            <text style="font-weight:600">{{item.title}}</text>
+          </view>
+          <text class="sub-text">{{item.practiceCount ? '已练' + item.practiceCount + '次' : '待解锁'}}</text>
+        </view>
+        <view class="score-pills">
+          <view
+            wx:for="{{[0,1,2,3,4,5]}}"
+            wx:for-item="sv"
+            wx:key="*this"
+            class="score-pill {{item.displayScore === sv ? 'active' : ''}}"
+            bindtap="tapModuleScore"
+            data-code="{{item.code}}"
+            data-val="{{sv}}"
+          >{{sv}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- Tab 2: 6 维体能与秒表 -->
+  <view wx:if="{{tab==='fitness'}}">
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">6 维体能六边形雷达</text>
+        <text class="chip chip-accent mono" wx:if="{{latestFitness}}">指数 {{latestFitness.totalIndex}}/100</text>
+      </view>
+      <view wx:if="{{latestFitness}}">
+        <canvas type="2d" id="fitRadar" class="radar-canvas"></canvas>
+        <view class="row-between" style="margin-bottom:14rpx">
+          <button class="btn btn-primary btn-sm" bindtap="createAndCopyShare" data-type="fitness">分享体能报告</button>
+          <button class="btn btn-sm" open-type="share" wx:if="{{shareUrl}}">转发小程序卡片</button>
+        </view>
+        <view wx:for="{{latestFitness.dimensions}}" wx:key="key" class="row-between" style="padding:10rpx 0;border-bottom:1rpx solid rgba(148,163,184,0.12)">
+          <text style="font-weight:600">{{item.name}}</text>
+          <text class="chip {{item.skipped ? 'chip-warn' : (item.score>=60?'chip-ok':'chip-danger')}} mono">
+            {{item.skipped ? '跳过' : item.score + '分 · ' + item.levelText}}
+          </text>
+        </view>
+      </view>
+      <view wx:else class="empty-box">暂无 6 维体能报告；使用下方秒表单手计次/计时并保存即可生成六边形图。</view>
+    </view>
+
+    <!-- 球场 4 模式秒表 + 体能单手录入 -->
+    <view class="card">
+      <view class="card-head">
+        <text class="card-title">⏱ 球场秒表与单手录分</text>
+      </view>
+      <view class="row-wrap" style="margin-bottom:14rpx">
+        <button wx:for="{{swModes}}" wx:key="id" class="btn btn-sm {{swMode===item.id?'btn-primary':''}}" bindtap="setSwMode" data-m="{{item.id}}">
+          {{item.shortLabel}}
+        </button>
+      </view>
+      <view class="sw-box">
+        <view class="row-between">
+          <view>
+            <text class="sw-clock mono">{{swDisplay}}</text>
+            <view class="sub-text">{{swModeDesc}}</text>
+          </view>
+          <view class="row-wrap">
+            <button class="btn btn-primary btn-sm" bindtap="toggleSw">{{swRunning ? '暂停' : '开始'}}</button>
+            <button class="btn btn-sm" bindtap="resetSw">复位</button>
+          </view>
+        </view>
+
+        <!-- 计数模式（20s 滑步 / 90s 往返）提供拇指计次大按钮 -->
+        <view class="count-pad" wx:if="{{swIsCount}}">
+          <view class="count-sub-btn" bindtap="bumpSwCount" data-d="-1">-1</view>
+          <view class="count-big-btn" bindtap="bumpSwCount" data-d="1">+1 计次 ({{swCount}})</view>
+          <view class="count-sub-btn" style="color:#bef264;border-color:rgba(163,230,53,0.45)" bindtap="applySwValue">填入</view>
+        </view>
+        <view class="row-between" style="margin-top:14rpx" wx:else>
+          <text class="sub-text">停表后点右侧一键写入</text>
+          <button class="btn btn-primary btn-sm" bindtap="applySwValue">写入「{{swMode === 'balance' ? '平衡秒数' : '爆发秒数'}}」</button>
+        </view>
+      </view>
+
+      <!-- 6 项单手输入 + 伤病跳过开关 -->
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">💥 爆发力 · 10次半蹲 (秒)</text>
+          <text class="chip {{fitSkip.power?'chip-warn':''}}" bindtap="toggleSkip" data-k="power">{{fitSkip.power ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <input wx:if="{{!fitSkip.power}}" class="input" type="digit" placeholder="如 14.5 秒（可用秒表写入）" value="{{fitForm.power}}" bindinput="onFitInput" data-k="power" />
+      </view>
+
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">⚡ 反应 · 落拍抓拍 (0~5次，点选即可)</text>
+          <text class="chip {{fitSkip.reaction?'chip-warn':''}}" bindtap="toggleSkip" data-k="reaction">{{fitSkip.reaction ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <view class="score-pills" wx:if="{{!fitSkip.reaction}}">
+          <view wx:for="{{[0,1,2,3,4,5]}}" wx:key="*this" class="score-pill {{fitForm.reaction === '' + item ? 'active' : ''}}" bindtap="pickFitPill" data-k="reaction" data-v="{{item}}">{{item}}</view>
+        </view>
+      </view>
+
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">🏃 移动 · 20s 滑步摸线 (次)</text>
+          <text class="chip {{fitSkip.mobility?'chip-warn':''}}" bindtap="toggleSkip" data-k="mobility">{{fitSkip.mobility ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <input wx:if="{{!fitSkip.mobility}}" class="input" type="number" placeholder="如 9 次（可用秒表 +1 写入）" value="{{fitForm.mobility}}" bindinput="onFitInput" data-k="mobility" />
+      </view>
+
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">⚖️ 平衡 · 单腿闭眼站 (秒，封顶60)</text>
+          <text class="chip {{fitSkip.balance?'chip-warn':''}}" bindtap="toggleSkip" data-k="balance">{{fitSkip.balance ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <input wx:if="{{!fitSkip.balance}}" class="input" type="digit" placeholder="0~60 秒（可用秒表写入）" value="{{fitForm.balance}}" bindinput="onFitInput" data-k="balance" />
+      </view>
+
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">🧘 柔韧 · 体前屈等级 (1~5级，点选即可)</text>
+          <text class="chip {{fitSkip.flexibility?'chip-warn':''}}" bindtap="toggleSkip" data-k="flexibility">{{fitSkip.flexibility ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <view class="score-pills" wx:if="{{!fitSkip.flexibility}}">
+          <view wx:for="{{[1,2,3,4,5]}}" wx:key="*this" class="score-pill {{fitForm.bendLevel === '' + item ? 'active' : ''}}" bindtap="pickFitPill" data-k="bendLevel" data-v="{{item}}">{{item}}级</view>
+        </view>
+      </view>
+
+      <view class="dim-card">
+        <view class="row-between" style="margin-bottom:8rpx">
+          <text class="field-label" style="margin:0">❤️ 耐力 · 90s 折返 (趟)</text>
+          <text class="chip {{fitSkip.endurance?'chip-warn':''}}" bindtap="toggleSkip" data-k="endurance">{{fitSkip.endurance ? '已设跳过' : '伤病跳过'}}</text>
+        </view>
+        <input wx:if="{{!fitSkip.endurance}}" class="input" type="number" placeholder="如 16 趟（可用秒表 +1 写入）" value="{{fitForm.endurance}}" bindinput="onFitInput" data-k="endurance" />
+      </view>
+
+      <button class="btn btn-primary btn-block" loading="{{savingFit}}" bindtap="submitFitness">保存 6 维体能并更新六边形报告</button>
+    </view>
+  </view>
+</view>
+<view wx:else class="empty-box">正在加载学员报告…</view>
