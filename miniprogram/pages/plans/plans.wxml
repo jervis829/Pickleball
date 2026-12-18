@@ -1,0 +1,161 @@
+<view class="page-wrap">
+  <view class="card">
+    <view class="row-between">
+      <text class="card-title">教学计划 ({{plans.length}})</text>
+      <button class="btn btn-primary btn-sm" bindtap="toggleCreate">{{showCreate ? '收起排课' : '+ 新建计划'}}</button>
+    </view>
+  </view>
+
+  <!-- 新建计划表单 -->
+  <view class="card" wx:if="{{showCreate}}">
+    <view class="card-head">
+      <text class="card-title">新建教学计划（支持 1v1 或小班）</text>
+    </view>
+    <view class="field">
+      <text class="field-label">选择本班学员（可多选生成小班计划）</text>
+      <checkbox-group bindchange="onSelectStudents">
+        <view class="row-wrap">
+          <label wx:for="{{students}}" wx:key="id" class="stu-check">
+            <checkbox value="{{item.id}}" checked="{{item.checked}}" color="#84cc16" />
+            <text>{{item.name}}</text>
+          </label>
+        </view>
+      </checkbox-group>
+    </view>
+    <view class="field">
+      <text class="field-label">计划名称（留空自动命名）</text>
+      <input class="input" placeholder="如：林小满 12 节系统课" value="{{form.name}}" bindinput="onFormInput" data-k="name" />
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">购课总节数 N</text>
+        <input class="input" type="number" value="{{form.totalLessons}}" bindinput="onFormInput" data-k="totalLessons" />
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">单节时长</text>
+        <picker range="{{minuteOpts}}" range-key="label" value="{{minIdx}}" bindchange="onMinChange">
+          <view class="picker-box">{{minuteOpts[minIdx].label}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">开课日期</text>
+        <picker mode="date" value="{{form.startDate}}" bindchange="onStartDateChange">
+          <view class="picker-box">{{form.startDate}}</view>
+        </picker>
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">上课时间（选填）</text>
+        <picker mode="time" value="{{form.startTime || '19:00'}}" bindchange="onStartTimeChange">
+          <view class="picker-box">{{form.startTime || '点击选择'}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="row-between" style="gap:16rpx">
+      <view class="field" style="flex:1">
+        <text class="field-label">排课频率</text>
+        <picker range="{{intervalOpts}}" range-key="label" value="{{intervalIdx}}" bindchange="onIntervalChange">
+          <view class="picker-box">{{intervalOpts[intervalIdx].label}}</view>
+        </picker>
+      </view>
+      <view class="field" style="flex:1">
+        <text class="field-label">编排模式</text>
+        <picker range="{{modeOpts}}" range-key="label" value="{{modeIdx}}" bindchange="onModeChange">
+          <view class="picker-box">{{modeOpts[modeIdx].label}}</view>
+        </picker>
+      </view>
+    </view>
+    <view class="field">
+      <text class="field-label">授课场馆（选填 · 点击复用）</text>
+      <input class="input" placeholder="如：虹口匹克球馆" value="{{form.venueName}}" bindinput="onFormInput" data-k="venueName" />
+      <view class="row-wrap" style="margin-top:10rpx" wx:if="{{knownVenues.length}}">
+        <text wx:for="{{knownVenues}}" wx:key="*this" class="chip chip-info" bindtap="pickVenue" data-v="{{item}}">📍 {{item}}</text>
+      </view>
+    </view>
+    <button class="btn btn-primary btn-block" loading="{{creating}}" bindtap="submitCreatePlan">生成 N 节教学计划</button>
+  </view>
+
+  <!-- 计划列表与选中课次 -->
+  <view wx:if="{{loading}}" class="empty-box">正在加载教学计划…</view>
+  <view wx:elif="{{!plans.length}}" class="empty-box">暂无教学计划，点击右上角「+ 新建计划」快速排课。</view>
+  <view wx:else>
+    <view wx:for="{{plans}}" wx:key="id" class="card {{activePlan && activePlan.id===item.id ? 'plan-active' : ''}}" bindtap="selectPlan" data-id="{{item.id}}">
+      <view class="row-between" style="margin-bottom:8rpx">
+        <text style="font-weight:700;font-size:30rpx">{{item.name}}</text>
+        <text class="chip chip-accent">{{item.packageLabel}}</text>
+      </view>
+      <view class="sub-text" style="margin-bottom:10rpx">
+        {{item.studentSummary}} · {{item.defaultMinutes}}'/节
+        {{item.venueName ? ' · 📍 ' + item.venueName : ''}}
+        {{item.defaultStartTime ? ' · 🕒 ' + item.defaultStartTime : ''}}
+      </view>
+      <view class="bar-bg"><view class="bar-fill" style="width:{{item.progressPct}}%"></view></view>
+      <view class="row-between" style="margin-top:8rpx">
+        <text class="sub-text mono">进度 {{item.usedLessons}} / {{item.totalLessons}} 节</text>
+        <text class="sub-text">{{activePlan && activePlan.id===item.id ? '当前展开 ▼' : '点击展开课次'}}</text>
+      </view>
+    </view>
+
+    <!-- 当前计划课次列表 -->
+    <view class="card" wx:if="{{activePlan}}">
+      <view class="card-head">
+        <text class="card-title">课次编排（{{activePlan.lessons.length}} 节）</text>
+        <view class="row-wrap">
+          <button class="btn btn-sm" bindtap="shiftPendingDates">📅 顺延7天</button>
+          <button class="btn btn-sm" bindtap="openPlanMenu">⋯ 更多</button>
+        </view>
+      </view>
+
+      <!-- 单课快速改期弹窗卡 -->
+      <view class="notice notice-accent" wx:if="{{editLesson}}">
+        <view class="row-between" style="margin-bottom:10rpx">
+          <text style="font-weight:700">快速改期：#{{editLesson.seq}} {{editLesson.moduleTitle}}</text>
+          <text class="sub-text" bindtap="closeEditLesson">关闭 ✕</text>
+        </view>
+        <view class="row-between" style="gap:12rpx">
+          <view class="field" style="flex:1">
+            <text class="field-label">日期</text>
+            <picker mode="date" value="{{editLesson.plannedDate}}" bindchange="onEditLesDate">
+              <view class="picker-box">{{editLesson.plannedDate || '选择日期'}}</view>
+            </picker>
+          </view>
+          <view class="field" style="flex:1">
+            <text class="field-label">时间</text>
+            <picker mode="time" value="{{editLesson.startTime || '19:00'}}" bindchange="onEditLesTime">
+              <view class="picker-box">{{editLesson.startTime || '选择时间'}}</view>
+            </picker>
+          </view>
+        </view>
+        <view class="field">
+          <text class="field-label">单节场馆</text>
+          <input class="input" value="{{editLesson.venueName}}" placeholder="如：世纪公园球场" bindinput="onEditLesVenue" />
+        </view>
+        <button class="btn btn-primary btn-sm btn-block" bindtap="saveEditLesson">保存单节调整</button>
+      </view>
+
+      <view
+        wx:for="{{activePlan.lessons}}"
+        wx:key="id"
+        class="lesson-row"
+        bindtap="openLesson"
+        data-plan="{{activePlan.id}}"
+        data-lesson="{{item.id}}"
+      >
+        <view class="row-between" style="margin-bottom:6rpx">
+          <view class="row-wrap">
+            <text class="chip {{item.locked ? 'chip-ok' : 'chip-accent'}} mono">#{{item.seq}} {{item.moduleCode}}</text>
+            <text style="font-weight:700">{{item.moduleTitle}}</text>
+          </view>
+          <view class="row-wrap">
+            <text wx:if="{{!item.locked}}" class="chip chip-info" catchtap="startEditLesson" data-lesson="{{item.id}}">改期</text>
+            <text class="chip {{item.locked ? 'chip-ok' : ''}}">{{item.locked ? '🔒 已完课' : (item.plannedDate || '待定')}}</text>
+          </view>
+        </view>
+        <view class="sub-text">
+          时长 {{item.minutes}} 分钟{{item.startTime ? ' · ' + item.startTime : ''}}{{item.venueName ? ' · 📍' + item.venueName : ''}} · 点击进入教案 →
+        </view>
+      </view>
+    </view>
+  </view>
+</view>

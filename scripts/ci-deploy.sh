@@ -99,12 +99,13 @@ if [ -f "${TARGET_DIR}/.env" ];    then cp -a "${TARGET_DIR}/.env"  "$NEW_DIR/.e
 [ -d "$NEW_DIR/data" ] || mkdir -p "$NEW_DIR/data"
 ok "暂存目录 $NEW_DIR"
 
-# ---------- [3] 语法校验 + 迁移预演 ----------
+# ---------- [3] 语法校验 + 三端同步检查 + 迁移预演 ----------
 log "[3] 语法校验与迁移预演"
-( cd "$NEW_DIR" && find backend database frontend scripts -name '*.js' -print0 2>/dev/null \
+( cd "$NEW_DIR" && find backend database frontend shared miniprogram scripts -name '*.js' -print0 2>/dev/null \
     | xargs -0 -n1 "$NODE_BIN" --check ) || fail "语法校验失败"
 ( cd "$NEW_DIR" && "$NODE_BIN" --check backend/src/index.js ) || fail "入口文件语法错误"
-ok "语法校验通过"
+( cd "$NEW_DIR" && "$NODE_BIN" scripts/check-sync.js ) || fail "三端共享常量/小程序完整性检查未通过"
+ok "语法与三端同步校验通过"
 # 迁移在切目录前先跑一遍：失败则不切换，线上不受影响
 ( cd "$NEW_DIR" && DB_FILE="$DB_REL" "$NODE_BIN" backend/src/db/migrate.js ) || fail "数据库迁移预演失败（线上未改动）"
 ok "迁移预演通过"
@@ -216,7 +217,11 @@ if [ "$HEALTH_OK" != "1" ]; then
   fail "部署失败，已回滚到上一版本"
 fi
 
-# ---------- [7] 结果 ----------
+# ---------- [7] 结果与可选同步上传小程序体验版 ----------
+if [ "${CI_MP_UPLOAD:-0}" = "1" ] && [ -f "${TARGET_DIR}/scripts/mp-upload.js" ]; then
+  log "[6.5] 同步上传微信小程序体验版"
+  ( cd "$TARGET_DIR" && "$NODE_BIN" scripts/mp-upload.js ) || log "小程序体验版上传失败（Web 服务保持正常）"
+fi
 log "[7] 部署完成"
 log "    线上版本 $(cd "$TARGET_DIR" && git rev-parse --short HEAD 2>/dev/null || echo '(非 git 目录)')"
 log "    健康检查 $HEALTH"

@@ -1,0 +1,15 @@
+.hero {
+  background: linear-gradient(135deg, #111827 0%, #1e293b 100%);
+  border-bottom: 6rpx solid #84cc16;
+}
+.hero-name {
+  font-size: 38rpx;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 10rpx 0 4rpx;
+}
+.hero-hl {
+  margin-top: 14rpx;
+  color: #e2e8f0;
+  font-size: 27rpx;
+}

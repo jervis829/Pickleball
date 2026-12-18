@@ -1,28 +1,95 @@
 'use strict';
+const crypto = require('node:crypto');
 const { run, all, get } = require('../db/connection');
 const { newId, hashPassword } = require('../utils/crypto');
 const config = require('../config');
 
 const TS = () => new Date().toISOString();
 
+function generateInviteCodeCandidate() {
+  return 'PKB' + crypto.randomBytes(4).toString('hex').toUpperCase().slice(0, 6);
+}
+
 /* ---------- users ---------- */
 const users = {
   count: () => get('SELECT COUNT(*) AS c FROM users WHERE deleted_at IS NULL').c,
   findByUsername: (username) => get('SELECT * FROM users WHERE username = ? AND deleted_at IS NULL', [username]),
   findById: (id) => get('SELECT * FROM users WHERE id = ? AND deleted_at IS NULL', [id]),
+  findByWxOpenId: (openid) => openid ? get('SELECT * FROM users WHERE wx_openid = ? AND deleted_at IS NULL', [openid]) : null,
+  findByWxOpenid: (openid) => users.findByWxOpenId(openid),
+  findByInviteCode: (code) => {
+    const norm = String(code || '').trim().toUpperCase();
+    return norm ? get('SELECT * FROM users WHERE UPPER(invite_code) = ? AND deleted_at IS NULL', [norm]) : null;
+  },
+  ensureInviteCode: (id) => {
+    const u = users.findById(id);
+    if (!u) return '';
+    if (u.invite_code) return u.invite_code;
+    for (let i = 0; i < 8; i++) {
+      const cand = generateInviteCodeCandidate();
+      if (!users.findByInviteCode(cand)) {
+        run('UPDATE users SET invite_code = ?, updated_at = ? WHERE id = ?', [cand, TS(), id]);
+        return cand;
+      }
+    }
+    const fallback = ('PKB' + id.replace(/[^A-Za-z0-9]/g, '').slice(-6)).toUpperCase();
+    run('UPDATE users SET invite_code = ?, updated_at = ? WHERE id = ?', [fallback, TS(), id]);
+    return fallback;
+  },
+  bindWxOpenId: (id, openid, unionid = null) => {
+    run('UPDATE users SET wx_openid = ?, wx_unionid = COALESCE(?, wx_unionid), updated_at = ? WHERE id = ?',
+      [openid || null, unionid || null, TS(), id]);
+    return users.findById(id);
+  },
+  bindWxOpenid: (id, openid, unionid = null) => users.bindWxOpenId(id, openid, unionid),
+  unbindWxOpenId: (id) => {
+    run('UPDATE users SET wx_openid = NULL, wx_unionid = NULL, updated_at = ? WHERE id = ?', [TS(), id]);
+    return users.findById(id);
+  },
+  unbindWxOpenid: (id) => users.unbindWxOpenId(id),
   createAdmin: () => {
     const { salt, password_hash } = hashPassword(config.adminPassword);
     const id = newId('U'), ts = TS();
-    run(`INSERT INTO users (id, username, password_hash, salt, role, is_active, created_at, updated_at)
-         VALUES (?, ?, ?, ?, 'admin', 1, ?, ?)`,
-      [id, config.adminUser, password_hash, salt, ts, ts]);
+    const inviteCode = generateInviteCodeCandidate();
+    run(`INSERT INTO users (id, username, password_hash, salt, role, is_active, display_name, plan_tier, student_quota, invite_code, created_at, updated_at)
+         VALUES (?, ?, ?, ?, 'admin', 1, ?, 'admin', 999999, ?, ?, ?)`,
+      [id, config.adminUser, password_hash, salt, config.adminUser, inviteCode, ts, ts]);
     return { id, username: config.adminUser, role: 'admin' };
+  },
+  createUser: ({ username, password, role = 'coach', displayName = '', phone = '', certification = '', wechatId = '', homeCity = '', brandTitle = '', planTier = 'trial', planExpiresAt = null, studentQuota = 15, wxOpenId = null, wxUnionId = null, invitedByUserId = null }) => {
+    const { salt, password_hash } = hashPassword(password);
+    const id = newId('U'), ts = TS();
+    let inviteCode = generateInviteCodeCandidate();
+    while (users.findByInviteCode(inviteCode)) inviteCode = generateInviteCodeCandidate();
+    run(`INSERT INTO users (id, username, password_hash, salt, role, is_active, display_name, phone, certification, wechat_id, home_city, brand_title, plan_tier, plan_expires_at, student_quota, wx_openid, wx_unionid, invite_code, invited_by_user_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, username, password_hash, salt, role, displayName || username, phone || null, certification || null, wechatId || null, homeCity || null, brandTitle || null, planTier, planExpiresAt, studentQuota, wxOpenId || null, wxUnionId || null, inviteCode, invitedByUserId || null, ts, ts]);
+    return users.findById(id);
   },
   updatePassword: (id, password) => {
     const { salt, password_hash } = hashPassword(password);
     run('UPDATE users SET password_hash=?, salt=?, updated_at=? WHERE id=?', [password_hash, salt, TS(), id]);
   },
-  public: (u) => ({ id: u.id, username: u.username, role: u.role })
+  public: (u) => ({
+    id: u.id,
+    username: u.username,
+    role: u.role,
+    displayName: u.display_name || u.username,
+    phone: u.phone || '',
+    certification: u.certification || '',
+    wechatId: u.wechat_id || '',
+    homeCity: u.home_city || '',
+    brandTitle: u.brand_title || '',
+    brandFooter: u.brand_footer || '',
+    promoHeadline: u.promo_headline || '',
+    promoVenues: u.promo_venues || '',
+    inviteCode: u.invite_code || '',
+    wxBound: Boolean(u.wx_openid),
+    planTier: u.plan_tier || (u.role === 'admin' ? 'admin' : 'free'),
+    planExpiresAt: u.plan_expires_at || null,
+    studentQuota: u.student_quota != null ? Number(u.student_quota) : (u.role === 'admin' ? 999999 : 3),
+    isActive: Boolean(u.is_active)
+  })
 };
 
 /* ---------- settings（键值） ---------- */

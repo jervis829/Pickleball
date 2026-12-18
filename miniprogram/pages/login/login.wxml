@@ -1,0 +1,140 @@
+<view class="page-wrap">
+  <view class="card hero-card">
+    <view class="chip chip-accent">匹克球独立教练端</view>
+    <view class="hero-title">Pickleball Academy</view>
+    <view class="sub-text">7大技术评估 · 6维球场体能 · 60分钟自动教案 · 推广名片与约课线索</view>
+  </view>
+
+  <!-- 未绑定 wxBindTicket 选择区 -->
+  <view class="card" wx:if="{{wxBindTicket}}">
+    <view class="card-head">
+      <text class="card-title">微信授权成功 · 请选择账号模式</text>
+      <text class="chip chip-accent">赠 {{trialDays}} 天试用</text>
+    </view>
+    <view class="notice notice-accent">
+      首次使用微信登录，可 1 键开启 {{trialDays}} 天专业试用（含 {{trialQuota}} 名在训学员名额），或绑定您已注册的 Web 端教练账号。
+    </view>
+
+    <view class="row-wrap" style="margin-bottom:16rpx">
+      <button class="btn btn-sm {{wxChoice==='quick_trial'?'btn-primary':''}}" bindtap="setWxChoice" data-v="quick_trial">一键开启试用</button>
+      <button class="btn btn-sm {{wxChoice==='login_bind'?'btn-primary':''}}" bindtap="setWxChoice" data-v="login_bind">绑定已有账号</button>
+      <button class="btn btn-sm {{wxChoice==='register_bind'?'btn-primary':''}}" bindtap="setWxChoice" data-v="register_bind">注册并绑定</button>
+    </view>
+
+    <view wx:if="{{wxChoice==='quick_trial'}}">
+      <view class="field">
+        <text class="field-label">您的教练署名（选填）</text>
+        <input class="input" placeholder="如：林教练" value="{{displayName}}" bindinput="onInput" data-k="displayName" />
+      </view>
+      <view class="field">
+        <text class="field-label">常驻城市（选填）</text>
+        <input class="input" placeholder="如：上海" value="{{homeCity}}" bindinput="onInput" data-k="homeCity" />
+      </view>
+      <view class="field">
+        <text class="field-label">同行邀请码（选填 · 双方各得 +7 天）</text>
+        <input class="input" placeholder="输入推荐教练邀请码" value="{{inviteCode}}" bindinput="onInput" data-k="inviteCode" />
+      </view>
+      <checkbox-group bindchange="onAgreeChange" style="margin-bottom:18rpx">
+        <label class="row-wrap">
+          <checkbox value="yes" checked="{{agreedTerms}}" color="#84cc16" />
+          <text class="sub-text">我已阅读并同意《服务协议》与《学员数据隐私保护条款》</text>
+        </label>
+      </checkbox-group>
+      <button class="btn btn-primary btn-block" loading="{{loading}}" bindtap="submitWxChoice">微信一键开启 {{trialDays}} 天免费试用</button>
+    </view>
+
+    <view wx:if="{{wxChoice==='login_bind'}}">
+      <view class="field">
+        <text class="field-label">已有账号用户名</text>
+        <input class="input" placeholder="输入 Web 端用户名" value="{{username}}" bindinput="onInput" data-k="username" />
+      </view>
+      <view class="field">
+        <text class="field-label">登录密码</text>
+        <input class="input" password placeholder="输入密码" value="{{password}}" bindinput="onInput" data-k="password" />
+      </view>
+      <button class="btn btn-primary btn-block" loading="{{loading}}" bindtap="submitWxChoice">登录并绑定当前微信</button>
+    </view>
+
+    <view wx:if="{{wxChoice==='register_bind'}}">
+      <view class="field">
+        <text class="field-label">新用户名（3-32位字母/数字）</text>
+        <input class="input" placeholder="如：coach_wang" value="{{username}}" bindinput="onInput" data-k="username" />
+      </view>
+      <view class="field">
+        <text class="field-label">设置密码（至少 10 位）</text>
+        <input class="input" password placeholder="至少 10 位密码" value="{{password}}" bindinput="onInput" data-k="password" />
+      </view>
+      <view class="field">
+        <text class="field-label">教练署名 / 品牌名</text>
+        <input class="input" placeholder="如：王教练" value="{{displayName}}" bindinput="onInput" data-k="displayName" />
+      </view>
+      <view class="field">
+        <text class="field-label">同行邀请码（选填 · 双方各得 +7 天）</text>
+        <input class="input" placeholder="选填" value="{{inviteCode}}" bindinput="onInput" data-k="inviteCode" />
+      </view>
+      <checkbox-group bindchange="onAgreeChange" style="margin-bottom:18rpx">
+        <label class="row-wrap">
+          <checkbox value="yes" checked="{{agreedTerms}}" color="#84cc16" />
+          <text class="sub-text">同意《服务协议》与《隐私及学员数据保护条款》</text>
+        </label>
+      </checkbox-group>
+      <button class="btn btn-primary btn-block" loading="{{loading}}" bindtap="submitWxChoice">注册账号并绑定微信</button>
+    </view>
+
+    <button class="btn btn-sm" style="margin-top:16rpx" bindtap="cancelWxBind">返回普通登录</button>
+  </view>
+
+  <!-- 常规登录 / 注册区 -->
+  <view class="card" wx:if="{{!wxBindTicket}}">
+    <view class="row-wrap" style="margin-bottom:20rpx">
+      <button class="btn btn-sm {{tab==='login'?'btn-primary':''}}" bindtap="switchTab" data-t="login">账密登录</button>
+      <button class="btn btn-sm {{tab==='register'?'btn-primary':''}}" bindtap="switchTab" data-t="register">免费注册（14天试用）</button>
+    </view>
+
+    <button class="btn btn-primary btn-block" style="margin-bottom:22rpx" loading="{{wxLoading}}" bindtap="handleWxOneTap">
+      微信一键登录 / 极速开户
+    </button>
+
+    <view class="field">
+      <text class="field-label">用户名</text>
+      <input class="input" placeholder="请输入用户名" value="{{username}}" bindinput="onInput" data-k="username" />
+    </view>
+    <view class="field">
+      <text class="field-label">密码</text>
+      <input class="input" password placeholder="{{tab==='register'?'至少 10 位密码':'请输入密码'}}" value="{{password}}" bindinput="onInput" data-k="password" />
+    </view>
+
+    <view wx:if="{{tab==='register'}}">
+      <view class="field">
+        <text class="field-label">教练署名</text>
+        <input class="input" placeholder="如：林教练" value="{{displayName}}" bindinput="onInput" data-k="displayName" />
+      </view>
+      <view class="field">
+        <text class="field-label">同行邀请码（选填 · 双方各得 +7 天）</text>
+        <input class="input" placeholder="如有推荐教练邀请码请填写" value="{{inviteCode}}" bindinput="onInput" data-k="inviteCode" />
+      </view>
+      <checkbox-group bindchange="onAgreeChange" style="margin-bottom:18rpx">
+        <label class="row-wrap">
+          <checkbox value="yes" checked="{{agreedTerms}}" color="#84cc16" />
+          <text class="sub-text">同意《服务协议》与《学员数据隐私保护条款》</text>
+        </label>
+      </checkbox-group>
+    </view>
+
+    <button class="btn btn-block" loading="{{loading}}" bindtap="submitPasswordAuth">
+      {{tab==='register' ? '注册教练账号并开始试用' : '登录工作台'}}
+    </button>
+  </view>
+
+  <!-- 服务地址设置 -->
+  <view class="card">
+    <view class="row-between" bindtap="toggleServerEdit">
+      <text class="sub-text">后端服务地址：<text class="mono">{{apiBase}}</text></text>
+      <text class="chip">切换</text>
+    </view>
+    <view wx:if="{{editingServer}}" style="margin-top:16rpx">
+      <input class="input" placeholder="如：https://api.example.com" value="{{draftApiBase}}" bindinput="onInput" data-k="draftApiBase" />
+      <button class="btn btn-sm btn-primary" style="margin-top:12rpx" bindtap="saveApiBase">保存服务地址</button>
+    </view>
+  </view>
+</view>

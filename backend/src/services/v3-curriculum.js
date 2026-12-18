@@ -114,8 +114,12 @@ function validateConfig(cfg) {
   return true;
 }
 
-function getConfig() {
+function getConfig(user) {
   try {
+    if (user && user.sub && user.role !== 'admin') {
+      const tRow = get('SELECT config_json FROM tenant_curriculum_configs WHERE owner_user_id = ?', [user.sub]);
+      if (tRow && tRow.config_json) return JSON.parse(tRow.config_json);
+    }
     const row = get('SELECT config_json FROM curriculum_config_store WHERE id = 1');
     if (row && row.config_json) return JSON.parse(row.config_json);
   } catch (_) {
@@ -124,21 +128,38 @@ function getConfig() {
   return readSeedConfig();
 }
 
-function saveConfig(newConfig) {
+function saveConfig(newConfig, user) {
+  if (user && user.role !== 'admin') {
+    require('./saas').assertCanWrite(user);
+  }
   validateConfig(newConfig);
   const ts = TS();
   const payload = JSON.stringify(newConfig);
+  if (user && user.sub && user.role !== 'admin') {
+    run(`INSERT INTO tenant_curriculum_configs (owner_user_id, version, config_json, updated_at)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(owner_user_id) DO UPDATE SET version=excluded.version, config_json=excluded.config_json, updated_at=excluded.updated_at`,
+      [user.sub, String(newConfig.version), payload, ts]);
+    const revision = meta.bump();
+    return { config: newConfig, revision, scope: 'tenant' };
+  }
   run(`INSERT INTO curriculum_config_store (id, version, config_json, updated_at)
        VALUES (1, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET version=excluded.version, config_json=excluded.config_json, updated_at=excluded.updated_at`,
     [String(newConfig.version), payload, ts]);
   const revision = meta.bump();
-  return { config: newConfig, revision };
+  return { config: newConfig, revision, scope: 'global' };
 }
 
-function resetConfig() {
+function resetConfig(user) {
+  if (user && user.sub && user.role !== 'admin') {
+    require('./saas').assertCanWrite(user);
+    run('DELETE FROM tenant_curriculum_configs WHERE owner_user_id = ?', [user.sub]);
+    const revision = meta.bump();
+    return { config: getConfig(user), revision, scope: 'tenant' };
+  }
   const def = readSeedConfig();
-  return saveConfig(def);
+  return saveConfig(def, user);
 }
 
 /**

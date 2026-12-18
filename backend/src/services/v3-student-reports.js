@@ -5,9 +5,23 @@ const { HttpError } = require('../utils/response');
 const { newId } = require('../utils/crypto');
 const v3Curriculum = require('./v3-curriculum');
 const v3Fitness = require('./v3-fitness');
+const saas = require('./saas');
 
 const TS = () => new Date().toISOString();
 const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+
+function resolveOwnerUserId(user, fallbackOwnerId) {
+  if (user && user.sub) return user.sub;
+  if (fallbackOwnerId) return fallbackOwnerId;
+  const adminRow = get("SELECT id FROM users WHERE role = 'admin' AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1");
+  return adminRow ? adminRow.id : null;
+}
+
+function userForStudent(row, callerUser) {
+  if (callerUser) return callerUser;
+  if (row && row.owner_user_id) return { sub: row.owner_user_id, role: 'coach' };
+  return null;
+}
 
 function validateStudentFields(payload, { isCreate = false } = {}) {
   const out = {};
@@ -22,6 +36,7 @@ function validateStudentFields(payload, { isCreate = false } = {}) {
     ['phone', 40, '手机号'],
     ['racketBg', 120, '球类基础'],
     ['target', 40, '目标水平'],
+    ['venueName', 80, '常约场馆'],
     ['injury', 500, '伤病备注'],
     ['notes', 1000, '备注']
   ];
@@ -47,9 +62,15 @@ function validateStudentFields(payload, { isCreate = false } = {}) {
   return out;
 }
 
-function requireStudent(studentId) {
+function requireStudent(studentId, user) {
   const row = get('SELECT * FROM students WHERE id = ? AND deleted_at IS NULL', [studentId]);
   if (!row) throw new HttpError(404, 'STUDENT_NOT_FOUND', `找不到学员: ${studentId}`);
+  if (user && user.role !== 'admin' && row.owner_user_id && row.owner_user_id !== user.sub) {
+    throw new HttpError(403, 'FORBIDDEN', '无权查看或操作其他教练名下的学员档案');
+  }
+  if (user && user.role !== 'admin' && !row.owner_user_id) {
+    throw new HttpError(403, 'FORBIDDEN', '无权查看或操作平台遗留学员档案');
+  }
   return row;
 }
 
@@ -63,6 +84,7 @@ function deriveLegacyAge(fitnessAgeGroup, explicitAge) {
 function formatStudent(row) {
   return {
     id: row.id,
+    ownerUserId: row.owner_user_id || null,
     name: row.name,
     phone: row.phone || '',
     gender: row.gender || 'male',
@@ -71,6 +93,7 @@ function formatStudent(row) {
     age: row.age_group || 'adult',
     racketBg: row.racket_bg || '',
     target: row.goal || '3.0',
+    venueName: row.venue_name || '',
     injury: row.injury_note || '',
     notes: row.note || '',
     total: row.total != null ? Number(row.total) : 48,
@@ -155,9 +178,10 @@ function formatSnapshotRow(row) {
   };
 }
 
-function captureSnapshot(studentId, opts = {}) {
-  const student = requireStudent(studentId);
-  const cfg = v3Curriculum.getConfig();
+function captureSnapshot(studentId, opts = {}, user = null) {
+  if (user && !opts.inSystemFlow) saas.assertCanWrite(user);
+  const student = requireStudent(studentId, user);
+  const cfg = v3Curriculum.getConfig(userForStudent(student, user));
   const live = getLiveAssessment(student.id, cfg);
   const latestFitness = v3Fitness.getLatestFitness(student.id);
   const id = newId('SNP');
@@ -186,8 +210,8 @@ function captureSnapshot(studentId, opts = {}) {
   return formatSnapshotRow(get('SELECT * FROM student_report_snapshots WHERE id = ?', [id]));
 }
 
-function listSnapshots(studentId) {
-  requireStudent(studentId);
+function listSnapshots(studentId, user = null) {
+  requireStudent(studentId, user);
   const rows = all(
     `SELECT * FROM student_report_snapshots WHERE student_id = ? ORDER BY created_at DESC, rowid DESC`,
     [studentId]
@@ -195,8 +219,8 @@ function listSnapshots(studentId) {
   return rows.map(formatSnapshotRow);
 }
 
-function compareSnapshots(studentId, newSnapId, oldSnapId) {
-  const snaps = listSnapshots(studentId);
+function compareSnapshots(studentId, newSnapId, oldSnapId, user = null) {
+  const snaps = listSnapshots(studentId, user);
   if (!snaps.length) return { current: null, baseline: null, categoryDeltas: [], improvedModules: [], overallDelta: 0 };
   const current = newSnapId ? (snaps.find(s => s.id === newSnapId) || snaps[0]) : snaps[0];
   const prev = oldSnapId ? snaps.find(s => s.id === oldSnapId) : (snaps.length > 1 ? snaps[snaps.length - 1] : null);
@@ -242,7 +266,8 @@ function compareSnapshots(studentId, newSnapId, oldSnapId) {
   };
 }
 
-function createStudentWithBaseline(payload) {
+function createStudentWithBaseline(payload, user = null) {
+  if (user) saas.assertCanWrite(user, { creatingStudent: true });
   const fields = validateStudentFields(payload, { isCreate: true });
   const name = fields.name;
   const phone = fields.phone || '';
@@ -251,12 +276,14 @@ function createStudentWithBaseline(payload) {
   const age = deriveLegacyAge(fitnessAgeGroup, payload.age);
   const birthYear = fields.birthYear !== undefined ? fields.birthYear : null;
   const target = fields.target || '3.0';
+  const venueName = fields.venueName || '';
   const racketBg = fields.racketBg || '';
   const injury = fields.injury || '';
   const notes = fields.notes || '';
   const total = payload.total != null ? Math.max(0, Math.min(999, Math.round(Number(payload.total) || 0))) : 12;
+  const ownerUserId = resolveOwnerUserId(user, payload.ownerUserId);
 
-  const cfg = v3Curriculum.getConfig();
+  const cfg = v3Curriculum.getConfig(user);
   const initialScores = payload.initialScores && typeof payload.initialScores === 'object' ? payload.initialScores : {};
   let id = newId('STU');
   if (payload.id != null && String(payload.id).trim() !== '') {
@@ -273,9 +300,9 @@ function createStudentWithBaseline(payload) {
 
   transaction(() => {
     run(
-      `INSERT INTO students (id, name, phone, age_group, gender, birth_year, fitness_age_group, racket_bg, goal, injury_note, note, total, used, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '在训', ?, ?)`,
-      [id, name, phone, age, gender, birthYear, fitnessAgeGroup, racketBg, target, injury, notes, total, ts, ts]
+      `INSERT INTO students (id, owner_user_id, name, phone, age_group, gender, birth_year, fitness_age_group, racket_bg, goal, venue_name, injury_note, note, total, used, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '在训', ?, ?)`,
+      [id, ownerUserId, name, phone, age, gender, birthYear, fitnessAgeGroup, racketBg, target, venueName, injury, notes, total, ts, ts]
     );
 
     for (const m of cfg.modules || []) {
@@ -297,19 +324,21 @@ function createStudentWithBaseline(payload) {
 
   const snapshot = captureSnapshot(id, {
     triggerType: 'baseline',
+    inSystemFlow: true,
     summaryNote: payload.baselineNote ? String(payload.baselineNote).slice(0, 300) : '建档初始评分档案（口头了解初始基础，未包含场地技术测试）'
-  });
+  }, user);
 
   meta.bump();
   return {
-    student: formatStudent(requireStudent(id)),
+    student: formatStudent(requireStudent(id, user)),
     assessment: live,
     latestSnapshot: snapshot
   };
 }
 
-function updateStudentProfile(studentId, payload) {
-  const existing = requireStudent(studentId);
+function updateStudentProfile(studentId, payload, user = null) {
+  if (user) saas.assertCanWrite(user);
+  const existing = requireStudent(studentId, user);
   const fields = validateStudentFields(payload, { isCreate: false });
   const name = fields.name !== undefined ? fields.name : existing.name;
 
@@ -322,21 +351,33 @@ function updateStudentProfile(studentId, payload) {
   const birthYear = fields.birthYear !== undefined ? fields.birthYear : existing.birth_year;
   const racketBg = fields.racketBg !== undefined ? fields.racketBg : (existing.racket_bg || '');
   const target = fields.target !== undefined ? fields.target : (existing.goal || '3.0');
+  const venueName = fields.venueName !== undefined ? fields.venueName : (existing.venue_name || '');
   const injury = fields.injury !== undefined ? fields.injury : (existing.injury_note || '');
   const notes = fields.notes !== undefined ? fields.notes : (existing.note || '');
   const ts = TS();
 
   run(
-    `UPDATE students SET name=?, phone=?, age_group=?, gender=?, birth_year=?, fitness_age_group=?, racket_bg=?, goal=?, injury_note=?, note=?, updated_at=? WHERE id=?`,
-    [name, phone, age, gender, birthYear, fitnessAgeGroup, racketBg, target, injury, notes, ts, studentId]
+    `UPDATE students SET name=?, phone=?, age_group=?, gender=?, birth_year=?, fitness_age_group=?, racket_bg=?, goal=?, venue_name=?, injury_note=?, note=?, updated_at=? WHERE id=?`,
+    [name, phone, age, gender, birthYear, fitnessAgeGroup, racketBg, target, venueName, injury, notes, ts, studentId]
   );
   meta.bump();
-  return formatStudent(requireStudent(studentId));
+  return formatStudent(requireStudent(studentId, user));
 }
 
-function updateStudentScores(studentId, scoresObj, opts = {}) {
-  requireStudent(studentId);
-  const cfg = v3Curriculum.getConfig();
+function deleteStudent(studentId, user = null) {
+  if (user) saas.assertCanWrite(user);
+  requireStudent(studentId, user);
+  const ts = TS();
+  run('UPDATE students SET deleted_at = ?, updated_at = ? WHERE id = ?', [ts, ts, studentId]);
+  meta.bump();
+  return { deleted: true };
+}
+
+function updateStudentScores(studentId, scoresObj, opts = {}, user = null) {
+  const effectiveUser = user || opts.user || null;
+  if (effectiveUser && !opts.inSystemFlow) saas.assertCanWrite(effectiveUser);
+  const stuRow = requireStudent(studentId, effectiveUser);
+  const cfg = v3Curriculum.getConfig(userForStudent(stuRow, effectiveUser));
   const validCodes = new Set((cfg.modules || []).map(m => m.code));
   const ts = TS();
   const entries = Object.entries(scoresObj && typeof scoresObj === 'object' ? scoresObj : {});
@@ -378,24 +419,26 @@ function updateStudentScores(studentId, scoresObj, opts = {}) {
       triggerType: opts.triggerType || 'manual',
       planId: opts.planId || null,
       planLessonId: opts.planLessonId || null,
-      summaryNote: opts.summaryNote || '教练手动更新技术评分并留存快照'
-    });
+      inSystemFlow: true,
+      summaryNote: opts.summaryNote || '教练手动更新技术评分并留存记录'
+    }, effectiveUser);
   }
   return { assessment: live, snapshot };
 }
 
-function getStudentFullReport(studentId) {
-  const row = requireStudent(studentId);
+function getStudentFullReport(studentId, user = null) {
+  const row = requireStudent(studentId, user);
   const student = formatStudent(row);
-  const cfg = v3Curriculum.getConfig();
+  const cfg = v3Curriculum.getConfig(userForStudent(row, user));
   const live = getLiveAssessment(student.id, cfg);
-  const snapshots = listSnapshots(student.id);
+  const snapshots = listSnapshots(student.id, user);
   const latestFitness = v3Fitness.getLatestFitness(student.id);
   const fitnessHistory = v3Fitness.listFitnessHistory(student.id);
-  const comparison = snapshots.length ? compareSnapshots(student.id, snapshots[0].id, snapshots[snapshots.length - 1].id) : null;
+  const comparison = snapshots.length ? compareSnapshots(student.id, snapshots[0].id, snapshots[snapshots.length - 1].id, user) : null;
 
   return {
     student,
+    coachBrand: saas.getCoachBrandForUser(row.owner_user_id),
     latestSnapshot: snapshots[0] || null,
     liveAssessment: live,
     snapshots,
@@ -405,9 +448,12 @@ function getStudentFullReport(studentId) {
   };
 }
 
-function listStudentsOverview() {
-  const rows = all('SELECT * FROM students WHERE deleted_at IS NULL ORDER BY created_at DESC');
-  const cfg = v3Curriculum.getConfig();
+function listStudentsOverview(user = null) {
+  const isAdmin = !user || user.role === 'admin';
+  const rows = isAdmin
+    ? all('SELECT * FROM students WHERE deleted_at IS NULL ORDER BY created_at DESC')
+    : all('SELECT * FROM students WHERE deleted_at IS NULL AND owner_user_id = ? ORDER BY created_at DESC', [user.sub]);
+  const cfg = v3Curriculum.getConfig(user);
   return rows.map(r => {
     const stu = formatStudent(r);
     const live = getLiveAssessment(stu.id, cfg);
@@ -443,6 +489,7 @@ module.exports = {
   compareSnapshots,
   createStudentWithBaseline,
   updateStudentProfile,
+  deleteStudent,
   updateStudentScores,
   getStudentFullReport,
   listStudentsOverview

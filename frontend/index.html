@@ -2,11 +2,13 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>匹克球教学管理平台 V3.0 · 配置驱动教学与测评工作台</title>
-<script src="/api.js?v=3.0.4"></script>
-<script src="/v3-defaults.js?v=3.0.4"></script>
-<script src="/report-pdf.js?v=3.0.4"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>匹克球教练工作台 · 独立教练多场馆教学管理平台</title>
+<script src="/api.js?v=3.2.0"></script>
+<script src="/v3-defaults.js?v=3.2.0"></script>
+<script src="/report-pdf.js?v=3.2.0"></script>
+<script src="/qr.js?v=3.2.0"></script>
+<script src="/coach-constants.js?v=3.2.0"></script>
 <style>
 :root{
   --ground:#0B0C0D; --surface-1:#141518; --surface-2:#1B1D21; --surface-3:#24272C;
@@ -140,8 +142,10 @@ tbody tr:hover td{background:var(--surface-2)}
 .score-pill{
   min-width:28px;height:26px;padding:0 7px;border-radius:5px;border:1px solid var(--hairline-2);
   background:var(--surface-2);font-size:11.5px;display:inline-flex;align-items:center;justify-content:center;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
 }
 .score-pill.active{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.btn,.tab-btn,.nav-item,.list-card,.mnav-btn{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .bar-bg{height:8px;border-radius:99px;background:var(--surface-3);overflow:hidden}
 .bar-fill{height:100%;border-radius:99px;background:var(--accent);transition:width .25s ease}
 .notice{padding:10px 13px;border-radius:var(--rs);border:1px solid var(--hairline-2);background:var(--surface-2);font-size:12px;color:var(--text-2);line-height:1.55;margin-bottom:12px}
@@ -159,7 +163,7 @@ tbody tr:hover td{background:var(--surface-2)}
 }
 .modal-head{padding:14px 18px;border-bottom:1px solid var(--hairline);display:flex;align-items:center;gap:10px}
 .modal-head h3{margin:0;font-size:15px}
-.modal-body{padding:18px;overflow:auto;flex:1}
+.modal-body{padding:18px;overflow:auto;flex:1;-webkit-overflow-scrolling:touch}
 .modal-foot{padding:12px 18px;border-top:1px solid var(--hairline);display:flex;justify-content:flex-end;gap:8px;background:var(--surface-2)}
 .toast{
   position:fixed;right:20px;bottom:20px;z-index:90;padding:10px 16px;border-radius:8px;
@@ -168,23 +172,108 @@ tbody tr:hover td{background:var(--surface-2)}
 }
 .toast.show{opacity:1;transform:translateY(0)}
 .radar-wrap{display:flex;justify-content:center;align-items:center;padding:8px}
+.radar-wrap svg{max-width:100%;height:auto}
+.mobile-menu-btn{display:none}
+.mobile-nav-backdrop{display:none}
+.mobile-bottom-nav{display:none}
+.mobile-detail-bar{display:none}
+.mod-score-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px;border-bottom:1px solid var(--hairline);flex-wrap:wrap}
+.snap-select-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.snap-select-item{display:flex;align-items:center;gap:6px;flex:1 1 260px;min-width:0}
+.snap-select-item select{min-width:0;flex:1}
+.stopwatch-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);border-radius:8px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-2));margin-bottom:12px}
+.stopwatch-time{font-size:20px;font-weight:700;color:var(--accent);min-width:84px}
+.quick-strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.quick-tile{display:flex;align-items:center;justify-content:center;gap:6px;padding:10px 8px;border:1px solid var(--hairline-2);border-radius:var(--rm);background:var(--surface-1);color:var(--text);font-size:12.5px;font-weight:600;cursor:pointer;touch-action:manipulation}
+.quick-tile:hover{background:var(--surface-2);border-color:color-mix(in srgb,var(--accent) 45%,transparent)}
+.tag-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.tag-btn{padding:2px 8px;border-radius:99px;border:1px solid var(--hairline-2);background:var(--surface-3);color:var(--text-2);font-size:11px;cursor:pointer;touch-action:manipulation}
+.tag-btn:hover,.tag-btn.active{border-color:var(--accent);color:var(--accent)}
 @media(max-width:1024px){
   .app{grid-template-columns:1fr}
   .sidebar{position:static;height:auto;border-right:0;border-bottom:1px solid var(--hairline)}
   .nav{flex-direction:row;flex-wrap:wrap}
   .kpi-grid,.split-2,.split-plan,.grid-2,.grid-3{grid-template-columns:1fr}
 }
+@media(max-width:768px){
+  :root{--pad:12px}
+  .mobile-menu-btn{display:inline-flex}
+  .sidebar{
+    display:none;position:fixed;inset:0 auto 0 0;width:min(286px,84vw);height:100dvh;z-index:85;
+    box-shadow:12px 0 40px rgba(0,0,0,.6);padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);
+  }
+  .sidebar.mobile-open{display:flex}
+  .mobile-nav-backdrop{display:block;position:fixed;inset:0;z-index:82;background:rgba(0,0,0,.62);backdrop-filter:blur(2px)}
+  .mobile-nav-backdrop[hidden]{display:none}
+  .nav{flex-direction:column;flex-wrap:nowrap}
+  .topbar{padding:8px 12px;gap:6px;min-height:52px}
+  .topbar h1{font-size:14.5px;flex:1 1 120px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #cfgBadge{display:none}
+  .topbar-right{margin-left:0;width:100%;justify-content:flex-start;gap:6px}
+  .topbar-right .btn{font-size:12px;padding:5px 9px}
+  .view{padding:12px 12px calc(86px + env(safe-area-inset-bottom))}
+  .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .kpi{padding:11px 12px}
+  .kpi .val{font-size:20px}
+  .panel-head{padding:12px 14px;gap:8px}
+  .panel-body{padding:12px 14px}
+  .tabs{overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:0 10px}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab-btn{white-space:nowrap;flex-shrink:0;padding:10px 12px;min-height:42px}
+  input[type=text],input[type=number],input[type=date],input[type=password],input[type=tel],select,textarea{font-size:16px;padding:10px 11px}
+  .btn{min-height:36px}
+  .btn-sm{min-height:34px;padding:5px 10px}
+  .score-pills{gap:6px}
+  .score-pill{min-width:36px;height:36px;font-size:13px;border-radius:7px}
+  .modal-backdrop{padding:0;align-items:flex-end}
+  .modal-box{width:100%;max-width:100%;max-height:92dvh;border-radius:16px 16px 0 0;border-left:0;border-right:0;border-bottom:0}
+  .modal-body{padding:14px 14px 18px}
+  .modal-foot{padding:10px 14px calc(12px + env(safe-area-inset-bottom))}
+  .modal-foot .btn{flex:1;min-height:42px}
+  .toast{left:12px;right:12px;bottom:calc(74px + env(safe-area-inset-bottom));text-align:center}
+  .mobile-bottom-nav{
+    display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+    position:fixed;left:0;right:0;bottom:0;z-index:70;
+    background:color-mix(in srgb,var(--surface-1) 94%,transparent);
+    backdrop-filter:blur(14px);border-top:1px solid var(--hairline-2);
+    padding:4px 4px calc(6px + env(safe-area-inset-bottom));
+  }
+  .mnav-btn{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+    border:0;background:none;color:var(--text-2);font-size:11px;padding:6px 2px;border-radius:8px;min-height:48px;
+  }
+  .mnav-btn .mnav-ico{font-size:16px;line-height:1.1}
+  .mnav-btn[aria-current="page"]{color:var(--accent);font-weight:700;background:color-mix(in srgb,var(--accent) 10%,transparent)}
+  .mobile-detail-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:8px 10px;margin-bottom:10px;border:1px solid var(--hairline-2);border-radius:10px;
+    background:var(--surface-2);position:sticky;top:62px;z-index:16;
+  }
+  .mobile-detail-bar .title{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  [data-mobile-pane="list"] .mobile-detail-col{display:none}
+  [data-mobile-pane="detail"] .mobile-master-col{display:none}
+  .quick-strip{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .quick-tile{padding:11px 8px;font-size:13px;min-height:44px}
+  .stopwatch-time{font-size:26px}
+  .stopwatch-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .stopwatch-bar .sw-head{grid-column:1 / -1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .stopwatch-bar .btn{width:100%}
+}
+@media print{
+  .mobile-bottom-nav,.mobile-nav-backdrop,.mobile-detail-bar{display:none!important}
+}
 </style>
 </head>
 <body>
 <div class="app">
-  <aside class="sidebar">
+  <aside class="sidebar" id="appSidebar">
     <div class="brand">
       <div class="brand-row">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" stroke="var(--accent)" stroke-width="2"/><circle cx="9.5" cy="9.5" r="1.4" fill="var(--accent)"/><circle cx="14.5" cy="9.5" r="1.4" fill="var(--accent)"/><circle cx="12" cy="14" r="1.4" fill="var(--accent)"/></svg>
-        <div class="brand-name">匹克球教学平台</div>
+        <div class="brand-name">匹克球教练工作台</div>
+        <button class="btn btn-sm mobile-menu-btn" style="margin-left:auto" onclick="toggleMobileNav(false)">收起</button>
       </div>
-      <div class="brand-sub">V3.0 · 配置驱动教学与测评系统</div>
+      <div class="brand-sub">独立教练 · 多场馆教学工作台</div>
     </div>
     <nav class="nav" id="mainNav">
       <div class="nav-label">日常执教</div>
@@ -192,22 +281,29 @@ tbody tr:hover td{background:var(--surface-2)}
       <button class="nav-item" data-view="students"><span class="nav-dot"></span>学员档案与成长报告</button>
       <button class="nav-item" data-view="plans"><span class="nav-dot"></span>教学计划与 60' 教案</button>
       <div class="nav-label">标准与配置</div>
-      <button class="nav-item" data-view="curriculum"><span class="nav-dot"></span>大纲与算分配置</button>
-      <button class="nav-item" data-view="fitness_guide"><span class="nav-dot"></span>6 维体能与常模参考</button>
-      <button class="nav-item" data-view="settings"><span class="nav-dot"></span>系统设置与备份</button>
+      <button class="nav-item" data-view="curriculum"><span class="nav-dot"></span>教学大纲与算分设置</button>
+      <button class="nav-item" data-view="fitness_guide"><span class="nav-dot"></span>6 维体能与参照标准</button>
+      <div class="nav-label">会员与平台</div>
+      <button class="nav-item" data-view="account"><span class="nav-dot"></span>会员套餐与个人品牌</button>
+      <button class="nav-item" data-view="settings"><span class="nav-dot"></span>系统设置与数据备份</button>
+      <button class="nav-item" data-view="admin" id="navAdminItem" hidden><span class="nav-dot"></span>平台运营后台</button>
     </nav>
     <div class="sidebar-foot">
       <div id="authFoot"><span style="color:var(--warn)">●</span> 检查登录状态…</div>
+      <div id="quotaFoot" class="sec" style="font-size:11px">每位教练数据独立保密</div>
       <div class="mono" id="cfgVerFoot">大纲 V2.2.0</div>
     </div>
   </aside>
+  <div class="mobile-nav-backdrop" id="mobileNavBackdrop" onclick="toggleMobileNav(false)" hidden></div>
 
   <div class="main">
     <header class="topbar">
+      <button class="btn btn-sm mobile-menu-btn" onclick="toggleMobileNav()">☰ 菜单</button>
       <h1 id="topTitle">今日工作台</h1>
       <span class="chip chip-accent mono" id="cfgBadge">34 模块 · 60 分钟标准课时</span>
       <div class="topbar-right">
         <span class="chip" id="syncBadge">待同步</span>
+        <button class="btn btn-sm" id="btnRegisterAction" onclick="handleRegisterBtn()">免费注册试用</button>
         <button class="btn btn-sm" id="btnAuthAction" onclick="handleAuthBtn()">登录同步</button>
         <button class="btn btn-primary btn-sm" onclick="openNewStudentModal()">+ 学员建档</button>
         <button class="btn btn-sm" onclick="openNewPlanModal()">+ 新建计划</button>
@@ -224,14 +320,26 @@ tbody tr:hover td{background:var(--surface-2)}
     <section class="view" id="view-curriculum" hidden></section>
     <!-- 5. 6 维球场体能参考 -->
     <section class="view" id="view-fitness_guide" hidden></section>
-    <!-- 6. 设置与备份 -->
+    <!-- 6. 会员套餐与个人品牌 -->
+    <section class="view" id="view-account" hidden></section>
+    <!-- 7. 设置与备份 -->
     <section class="view" id="view-settings" hidden></section>
+    <!-- 8. 平台运营后台（仅管理员可见） -->
+    <section class="view" id="view-admin" hidden></section>
+
+    <nav class="mobile-bottom-nav" id="mobileBottomNav" aria-label="移动端快捷导航">
+      <button type="button" class="mnav-btn" data-view="today" aria-current="page" onclick="switchView('today')"><span class="mnav-ico">🏠</span><span>今日</span></button>
+      <button type="button" class="mnav-btn" data-view="students" onclick="switchView('students')"><span class="mnav-ico">👤</span><span>学员</span></button>
+      <button type="button" class="mnav-btn" data-view="plans" onclick="switchView('plans')"><span class="mnav-ico">📋</span><span>教案</span></button>
+      <button type="button" class="mnav-btn" data-view="account" onclick="switchView('account')"><span class="mnav-ico">💎</span><span>会员</span></button>
+      <button type="button" class="mnav-btn" onclick="toggleMobileNav(true)"><span class="mnav-ico">☰</span><span>更多</span></button>
+    </nav>
   </div>
 </div>
 
 <!-- 通用模态框 -->
-<div class="modal-backdrop" id="v3Modal" hidden>
-  <div class="modal-box">
+<div class="modal-backdrop" id="v3Modal" hidden onclick="if(event.target===this) closeModal()">
+  <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="v3ModalTitle">
     <div class="modal-head">
       <h3 id="v3ModalTitle">操作</h3>
       <button class="btn btn-sm btn-ghost" style="margin-left:auto" onclick="closeModal()">关闭</button>
@@ -241,6 +349,19 @@ tbody tr:hover td{background:var(--surface-2)}
   </div>
 </div>
 
+<!-- 轻量确认 / 输入弹窗（替代原生 confirm / prompt） -->
+<div class="modal-backdrop" id="v3Dialog" style="z-index:10050" hidden>
+  <div class="modal-box" style="max-width:440px" role="dialog" aria-modal="true" aria-labelledby="v3DialogTitle">
+    <div class="modal-head">
+      <h3 id="v3DialogTitle">确认</h3>
+      <button class="btn btn-sm btn-ghost" style="margin-left:auto" id="v3DialogClose">关闭</button>
+    </div>
+    <div class="modal-body" id="v3DialogBody"></div>
+    <div class="modal-foot" id="v3DialogFoot"></div>
+  </div>
+</div>
+
+<datalist id="pkbVenueDatalist"></datalist>
 <div class="toast" id="v3Toast"></div>
 
 <script>
@@ -249,6 +370,10 @@ tbody tr:hover td{background:var(--surface-2)}
 
 /* ==================== 核心状态与配置 ==================== */
 const STORE_PREF_KEY = 'pkb.v3.prefs';
+const PKB_C = window.PKB_CONSTANTS || {
+  QUICK_FEEDBACK_TAGS: ['动作标准 · 脚步到位', '第三拍衔接顺畅', '网前截击手感明显提升', '注意非持拍手平衡与随挥', '底线击球提前引拍准备'],
+  QUICK_HOMEWORK_TAGS: ['对墙颠球正反手各 50 次', '空挥定型慢动作 30 次', '侧向滑步摸线 3 组×20秒', '发球落点深区目标练习 20 球']
+};
 const V3 = {
   view: 'today',
   config: JSON.parse(JSON.stringify(window.PKB_DEFAULT_CURRICULUM || {})),
@@ -256,15 +381,40 @@ const V3 = {
   students: [],
   activeStudentId: null,
   activeStudentReport: null,
+  activeShareLinks: [],
   studentTab: 'report', // 'report' | 'fitness'
   compareSnapshotIds: { current: null, prev: null },
   plans: [],
   activePlanId: null,
   activeLessonId: null,
   activeLessonDetail: null,
+  saasSummary: null,
+  saasMonth: '',
+  leads: [],
+  referralSummary: null,
+  pendingReviewPrefill: null,
+  adminOverview: null,
   online: false,
+  mobilePane: { students: 'list', plans: 'list' },
   prefs: { theme: 'dark', accent: 'lime' }
 };
+
+window.toggleMobileNav = function(force) {
+  const sb = $('#appSidebar');
+  const bd = $('#mobileNavBackdrop');
+  if (!sb) return;
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('mobile-open');
+  sb.classList.toggle('mobile-open', open);
+  if (bd) bd.hidden = !open;
+};
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const modal = $('#v3Modal');
+  if (modal && !modal.hidden) closeModal();
+  const sb = $('#appSidebar');
+  if (sb && sb.classList.contains('mobile-open')) toggleMobileNav(false);
+});
 
 try {
   const savedPrefs = JSON.parse(localStorage.getItem(STORE_PREF_KEY) || '{}');
@@ -306,6 +456,87 @@ async function api(path, opts) {
   return window.PKB_API.request(path, Object.assign({ interactive: true }, opts || {}));
 }
 
+function uiConfirm(title, message, danger = false) {
+  return new Promise((resolve) => {
+    const dlg = $('#v3Dialog');
+    if (!dlg || typeof document === 'undefined') return resolve(false);
+    $('#v3DialogTitle').textContent = title || '确认操作';
+    $('#v3DialogBody').innerHTML = `<div style="line-height:1.65">${esc(message || '')}</div>`;
+    $('#v3DialogFoot').innerHTML = `
+      <button type="button" class="btn" id="v3DlgCancel">取消</button>
+      <button type="button" class="btn ${danger ? 'btn-danger' : 'btn-primary'}" id="v3DlgOk">确认</button>
+    `;
+    dlg.hidden = false;
+    const finish = (val) => { dlg.hidden = true; resolve(val); };
+    $('#v3DlgCancel').onclick = () => finish(false);
+    $('#v3DialogClose').onclick = () => finish(false);
+    $('#v3DlgOk').onclick = () => finish(true);
+  });
+}
+
+function uiPrompt(title, message, opts = {}) {
+  return new Promise((resolve) => {
+    const dlg = $('#v3Dialog');
+    if (!dlg || typeof document === 'undefined') return resolve(null);
+    $('#v3DialogTitle').textContent = title || '请输入';
+    const inputType = opts.type || 'text';
+    $('#v3DialogBody').innerHTML = `
+      <div class="sec" style="margin-bottom:10px">${esc(message || '')}</div>
+      <div class="field" style="margin-bottom:0">
+        <input type="${esc(inputType)}" id="v3DlgInput" value="${esc(opts.defaultValue || '')}" placeholder="${esc(opts.placeholder || '')}">
+      </div>
+    `;
+    $('#v3DialogFoot').innerHTML = `
+      <button type="button" class="btn" id="v3DlgCancel">取消</button>
+      <button type="button" class="btn btn-primary" id="v3DlgOk">确定</button>
+    `;
+    dlg.hidden = false;
+    const inp = $('#v3DlgInput');
+    const finish = (val) => { dlg.hidden = true; resolve(val); };
+    $('#v3DlgCancel').onclick = () => finish(null);
+    $('#v3DialogClose').onclick = () => finish(null);
+    $('#v3DlgOk').onclick = () => finish(inp ? inp.value : '');
+    if (inp && inp.focus) setTimeout(() => inp.focus(), 20);
+  });
+}
+
+function refreshVenueDatalist() {
+  const dl = $('#pkbVenueDatalist');
+  if (!dl) return;
+  const set = new Set();
+  const known = (V3.saasSummary && V3.saasSummary.knownVenues) || [];
+  known.forEach(v => v && set.add(String(v).trim()));
+  (V3.students || []).forEach(s => s && s.venueName && set.add(String(s.venueName).trim()));
+  (V3.plans || []).forEach(p => {
+    if (p && p.venueName) set.add(String(p.venueName).trim());
+    (p && p.lessons || []).forEach(l => l && l.venueName && set.add(String(l.venueName).trim()));
+  });
+  dl.innerHTML = [...set].filter(Boolean).sort((a, b) => a.localeCompare(b)).map(v => `<option value="${esc(v)}"></option>`).join('');
+}
+
+function playCourtBeep(kind = 'done') {
+  try {
+    if (navigator && navigator.vibrate) {
+      navigator.vibrate(kind === 'done' ? [180, 90, 180] : 100);
+    }
+  } catch (_) {}
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = kind === 'done' ? 880 : 660;
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + (kind === 'done' ? 0.35 : 0.16));
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + (kind === 'done' ? 0.36 : 0.17));
+  } catch (_) {}
+}
+
 function getScoreScaleLabel(score) {
   const s = Number(score) || 0;
   const arr = (V3.config && (V3.config.scoringScale || V3.config.scoreScale)) || [
@@ -324,10 +555,10 @@ function getAgeGroupName(id) {
 
 function getTriggerLabel(t) {
   return ({
-    baseline: '建档基线快照',
-    lesson_review: '课后点评自动快照',
-    fitness_update: '体能测评更新快照',
-    manual: '教练手动快照'
+    baseline: '初始能力记录',
+    lesson_review: '课后成长记录',
+    fitness_update: '体能更新记录',
+    manual: '教练手动记录'
   })[t] || t;
 }
 
@@ -512,23 +743,39 @@ function renderFitnessHexagonSVG(fitReport, prevFitReport) {
 function updateAuthUI() {
   const st = window.PKB_API ? window.PKB_API.status() : { online: false, authenticated: false };
   const foot = $('#authFoot');
+  const qFoot = $('#quotaFoot');
   const syncBadge = $('#syncBadge');
   const authBtn = $('#btnAuthAction');
+  const regBtn = $('#btnRegisterAction');
+  const adminNav = $('#navAdminItem');
+  const ent = st.entitlement || (V3.saasSummary && V3.saasSummary.entitlement) || null;
+  const user = st.user || (ent && ent.user) || null;
+
+  if (adminNav) adminNav.hidden = !(user && user.role === 'admin');
+  if (regBtn) regBtn.hidden = Boolean(st.authenticated && st.online);
+
   if (st.online) {
     V3.online = true;
-    foot.innerHTML = `<span style="color:var(--ok)">●</span> 已连接 SQLite 数据库`;
-    syncBadge.textContent = '已在线同步';
-    syncBadge.className = 'chip chip-ok';
-    authBtn.textContent = '切换/退出';
+    const uname = (user && (user.displayName || user.username)) || '教练';
+    foot.innerHTML = `<span style="color:var(--ok)">●</span> ${esc(uname)}（已在线）`;
+    if (ent && qFoot) {
+      const qStr = ent.isAdmin ? '平台主理人 · 不限名额' : `${ent.tierLabel} · 学员 ${ent.activeStudents}/${ent.studentQuota}`;
+      qFoot.textContent = ent.isExpired ? `${ent.tierLabel} · 已到期只读` : qStr;
+    }
+    syncBadge.textContent = ent ? (ent.isExpired ? '到期只读' : ent.tierLabel) : '已在线同步';
+    syncBadge.className = ent && ent.isExpired ? 'chip chip-warn' : 'chip chip-ok';
+    authBtn.textContent = '会员/品牌';
   } else if (st.sessionExpired) {
     V3.online = false;
     foot.innerHTML = `<span style="color:var(--warn)">●</span> 会话已过期`;
+    if (qFoot) qFoot.textContent = '重新登录后恢复云端同步';
     syncBadge.textContent = '会话过期';
     syncBadge.className = 'chip chip-warn';
     authBtn.textContent = '重新登录';
   } else {
     V3.online = false;
-    foot.innerHTML = `<span style="color:var(--text-3)">●</span> 未登录（点击右上角登录）`;
+    foot.innerHTML = `<span style="color:var(--text-3)">●</span> 未登录（点击右上角登录或注册）`;
+    if (qFoot) qFoot.textContent = '注册即赠 14 天专业试用';
     syncBadge.textContent = '未登录';
     syncBadge.className = 'chip';
     authBtn.textContent = '登录同步';
@@ -542,25 +789,68 @@ document.addEventListener('pkb:sync', () => {
   updateAuthUI();
 });
 
+document.addEventListener('pkb:quota-wall', (ev) => {
+  const msg = (ev && ev.detail && ev.detail.message) || '当前套餐额度已达上限或已到期，请升级/续费后继续';
+  toast(msg);
+  if (V3.view !== 'account') switchView('account');
+});
+
 async function refreshAll() {
   updateAuthUI();
   if (!window.PKB_API) { renderActiveView(); return; }
   const st = window.PKB_API.status();
-  if (!st.authenticated) { renderActiveView(); return; }
+  if (!st.authenticated) {
+    V3.students = [];
+    V3.plans = [];
+    V3.activeStudentId = null;
+    V3.activeStudentReport = null;
+    V3.activePlanId = null;
+    V3.activeLessonId = null;
+    V3.activeLessonDetail = null;
+    V3.saasSummary = null;
+    V3.adminOverview = null;
+    renderActiveView();
+    return;
+  }
   try {
-    const [cfg, bat, stuRes, planRes] = await Promise.all([
+    const [meRes, cfg, bat, stuRes, planRes, saasRes] = await Promise.all([
+      window.PKB_API.fetchMe().catch(() => null),
       api('/v3/curriculum/config', { interactive: false }),
       api('/v3/fitness/battery', { interactive: false }),
       api('/v3/students', { interactive: false }),
-      api('/v3/plans', { interactive: false })
+      api('/v3/plans', { interactive: false }),
+      window.PKB_API.saas.me(V3.saasMonth ? { month: V3.saasMonth } : false).catch(() => null)
     ]);
+    if (saasRes) V3.saasSummary = saasRes;
     if (cfg && cfg.modules) V3.config = cfg;
     if (bat && bat.dimensions) V3.battery = bat;
     V3.students = (stuRes && stuRes.items) || [];
     V3.plans = (planRes && planRes.items) || [];
+    refreshVenueDatalist();
     if (!V3.activeStudentId && V3.students.length) V3.activeStudentId = V3.students[0].id;
+    if (V3.activeStudentId && !V3.students.some(s => s.id === V3.activeStudentId)) {
+      V3.activeStudentId = V3.students[0] ? V3.students[0].id : null;
+      V3.activeStudentReport = null;
+    }
     if (!V3.activePlanId && V3.plans.length) V3.activePlanId = V3.plans[0].id;
+    if (V3.activePlanId && !V3.plans.some(p => p.id === V3.activePlanId)) {
+      V3.activePlanId = V3.plans[0] ? V3.plans[0].id : null;
+      V3.activeLessonId = null;
+      V3.activeLessonDetail = null;
+    }
     V3.online = true;
+    const role = (meRes && meRes.user && meRes.user.role) || (st.user && st.user.role);
+    if (role === 'admin' && V3.view === 'admin') {
+      V3.adminOverview = await window.PKB_API.admin.overview().catch(() => null);
+    }
+    if (V3.view === 'account') {
+      const [refRes, leadRes] = await Promise.all([
+        window.PKB_API.saas.referral().catch(() => null),
+        window.PKB_API.saas.listLeads().catch(() => null)
+      ]);
+      if (refRes) V3.referralSummary = refRes;
+      if (leadRes && Array.isArray(leadRes.items)) V3.leads = leadRes.items;
+    }
     if (V3.activeStudentId) await loadStudentReport(V3.activeStudentId);
     if (V3.activePlanId && V3.activeLessonId) await loadLessonDetail(V3.activePlanId, V3.activeLessonId);
   } catch (e) {
@@ -574,13 +864,18 @@ async function loadStudentReport(studentId) {
   V3.activeStudentId = studentId;
   if (!window.PKB_API || !window.PKB_API.status().authenticated) return;
   try {
-    V3.activeStudentReport = await api(`/v3/students/${encodeURIComponent(studentId)}`, { interactive: false });
+    const [rpt, linkRes] = await Promise.all([
+      api(`/v3/students/${encodeURIComponent(studentId)}`, { interactive: false }),
+      window.PKB_API.saas.listShareLinks(studentId).catch(() => ({ items: [] }))
+    ]);
+    V3.activeStudentReport = rpt;
+    V3.activeShareLinks = (linkRes && linkRes.items) || [];
     const snaps = (V3.activeStudentReport && V3.activeStudentReport.snapshots) || [];
     V3.compareSnapshotIds = {
       current: snaps[0] ? snaps[0].id : null,
       prev: snaps.length > 1 ? snaps[snaps.length - 1].id : (snaps[0] ? snaps[0].id : null)
     };
-  } catch (_) { V3.activeStudentReport = null; }
+  } catch (_) { V3.activeStudentReport = null; V3.activeShareLinks = []; }
 }
 
 async function loadLessonDetail(planId, lessonId) {
@@ -596,12 +891,21 @@ window.handleAuthBtn = async function() {
   if (!window.PKB_API) return;
   const st = window.PKB_API.status();
   if (st.online) {
-    switchView('settings');
+    switchView('account');
     return;
   }
   const ok = await window.PKB_API.login({ expired: st.sessionExpired });
   if (ok) {
-    toast('登录成功，正在同步教学数据…');
+    toast('登录成功，正在同步教练工作台…');
+    await refreshAll();
+  }
+};
+
+window.handleRegisterBtn = async function() {
+  if (!window.PKB_API) return;
+  const ok = await window.PKB_API.register();
+  if (ok) {
+    toast('注册成功！已为您开启 14 天专业版试用（最多 15 名学员）');
     await refreshAll();
   }
 };
@@ -611,15 +915,21 @@ const VIEW_TITLES = {
   today: '今日工作台',
   students: '学员档案 · 全维能力与 6 维体能报告',
   plans: '灵活教学计划 · 60 分钟教案与课后点评',
-  curriculum: '大纲配置中心 · 课程体系热更新',
-  fitness_guide: '6 维零道具体能测评指南与常模参考',
-  settings: '系统设置与数据备份'
+  curriculum: '教学大纲与算分设置',
+  fitness_guide: '6 维零道具体能测评指南与参照标准',
+  account: '会员套餐 · 个人品牌名片与跨场馆统计',
+  settings: '系统设置与数据备份',
+  admin: '平台主理人运营后台'
 };
 
 function switchView(viewName) {
   if (!VIEW_TITLES[viewName]) viewName = 'today';
   V3.view = viewName;
+  toggleMobileNav(false);
   document.querySelectorAll('#mainNav .nav-item').forEach(btn => {
+    btn.setAttribute('aria-current', btn.dataset.view === viewName ? 'page' : 'false');
+  });
+  document.querySelectorAll('#mobileBottomNav .mnav-btn[data-view]').forEach(btn => {
     btn.setAttribute('aria-current', btn.dataset.view === viewName ? 'page' : 'false');
   });
   Object.keys(VIEW_TITLES).forEach(k => {
@@ -627,9 +937,32 @@ function switchView(viewName) {
     if (sec) sec.hidden = (k !== viewName);
   });
   $('#topTitle').textContent = VIEW_TITLES[viewName];
+  if (window.innerWidth <= 768 && window.scrollTo) window.scrollTo({ top: 0, behavior: 'auto' });
+  if (viewName === 'account' && window.PKB_API && window.PKB_API.status().authenticated) {
+    Promise.all([
+      window.PKB_API.saas.me(V3.saasMonth ? { month: V3.saasMonth } : false).catch(() => null),
+      window.PKB_API.saas.referral ? window.PKB_API.saas.referral().catch(() => null) : Promise.resolve(null),
+      window.PKB_API.saas.listLeads ? window.PKB_API.saas.listLeads().catch(() => null) : Promise.resolve(null)
+    ]).then(([r, refRes, leadRes]) => {
+      if (r) V3.saasSummary = r;
+      if (refRes) V3.referralSummary = refRes;
+      if (leadRes && Array.isArray(leadRes.items)) V3.leads = leadRes.items;
+      if (V3.view === 'account') renderAccountView();
+    }).catch(() => {});
+  }
+  if (viewName === 'admin' && window.PKB_API && window.PKB_API.status().authenticated) {
+    window.PKB_API.admin.overview().then(r => { if (r) { V3.adminOverview = r; if (V3.view === 'admin') renderAdminView(); } }).catch(() => {});
+  }
   renderActiveView();
 }
 window.switchView = switchView;
+
+window.setMobilePane = function(view, pane) {
+  V3.mobilePane[view] = pane === 'detail' ? 'detail' : 'list';
+  if (view === 'students') renderStudents();
+  else if (view === 'plans') renderPlans();
+  if (window.innerWidth <= 768 && window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+};
 
 document.querySelectorAll('#mainNav .nav-item').forEach(btn => {
   btn.addEventListener('click', () => switchView(btn.dataset.view));
@@ -641,13 +974,16 @@ function renderActiveView() {
   else if (V3.view === 'plans') renderPlans();
   else if (V3.view === 'curriculum') renderCurriculumConfig();
   else if (V3.view === 'fitness_guide') renderFitnessGuide();
+  else if (V3.view === 'account') renderAccountView();
   else if (V3.view === 'settings') renderSettings();
+  else if (V3.view === 'admin') renderAdminView();
 }
 
 /* ==================== 1. 今日工作台 ==================== */
 function renderToday() {
   const box = $('#view-today');
   const st = window.PKB_API ? window.PKB_API.status() : { authenticated: false };
+  const ent = st.entitlement || (V3.saasSummary && V3.saasSummary.entitlement) || null;
   const td = todayStr();
 
   const totalStu = V3.students.length;
@@ -663,14 +999,27 @@ function renderToday() {
   const avgTech = totalStu ? (V3.students.reduce((a, s) => a + (Number(s.overallScore) || 0), 0) / totalStu).toFixed(1) : '0.0';
 
   const authNotice = !st.authenticated
-    ? `<div class="notice notice-accent" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <div><strong>欢迎使用匹克球教学平台 V3.0</strong> · 请先登录服务端账号以保存学员档案、6维体能与 60 分钟教学计划。</div>
-        <button class="btn btn-primary btn-sm" onclick="handleAuthBtn()">立即登录</button>
+    ? `<div class="notice notice-accent" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><strong>欢迎使用匹克球独立教练工作台</strong> · 每位教练数据独立保密、支持跨场馆排课、6维体能与微信报告分享，注册即赠 14 天专业试用。</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-primary btn-sm" onclick="handleRegisterBtn()">免费注册（14天试用）</button>
+          <button class="btn btn-sm" onclick="handleAuthBtn()">已有账号登录</button>
+        </div>
       </div>` : '';
 
+  const entNotice = st.authenticated && ent && ent.isExpired
+    ? `<div class="notice notice-warn" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><strong>会员/试用期已到期 · 只读保护模式</strong> · 您仍可随时查看/导出历史报告与数据，但新增学员、评分和消课已锁定，续费或兑换激活码后立即恢复。</div>
+        <button class="btn btn-primary btn-sm" onclick="switchView('account')">立即续费 / 激活兑换码</button>
+      </div>` : (st.authenticated && ent && !ent.isAdmin && ent.tier === 'trial' && ent.daysLeft != null && ent.daysLeft <= 5
+        ? `<div class="notice notice-accent" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+            <div><strong>专业版试用剩余 ${ent.daysLeft} 天</strong> · 当前名额 ${ent.activeStudents}/${ent.studentQuota} 名学员，到期后将转为只读保护模式。</div>
+            <button class="btn btn-sm" onclick="switchView('account')">查看套餐与升级</button>
+          </div>` : '');
+
   const seedDemoBtn = st.authenticated && totalStu === 0
-    ? `<div class="notice notice-accent" style="display:flex;align-items:center;justify-content:space-between;gap:12px">
-        <div><strong>当前数据库暂无学员</strong> · 您可以点右侧一键导入 3 名典型学员（零基础 / 网球转项 / 常青学员）、6 维体能报告与 2 套教学计划进行完整体验！</div>
+    ? `<div class="notice notice-accent" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div><strong>您的教练账号暂无学员档案</strong> · 您可以一键导入 3 名示范学员、6 维体能报告与 2 套跨场馆教学计划快速上手！</div>
         <button class="btn btn-primary btn-sm" onclick="importV3DemoData()">一键导入示范数据</button>
       </div>` : '';
 
@@ -679,12 +1028,19 @@ function renderToday() {
 
   box.innerHTML = `
     ${authNotice}
+    ${entNotice}
     ${seedDemoBtn}
+    <div class="quick-strip">
+      <button type="button" class="quick-tile" onclick="openNewStudentModal()">➕ 建新学员</button>
+      <button type="button" class="quick-tile" onclick="openQuickStopwatch()">⏱️ 球场秒表</button>
+      <button type="button" class="quick-tile" onclick="openNewPlanModal()">📅 去排课</button>
+      <button type="button" class="quick-tile" onclick="switchView('account')">🪪 推广与线索</button>
+    </div>
     <div class="kpi-grid">
-      <div class="kpi"><div class="label">在训学员总数</div><div class="val">${totalStu}</div><div class="sub">全模块默认 0 分起步 · 建档即冻结基线</div></div>
-      <div class="kpi"><div class="label">进行中教学计划</div><div class="val">${activePlans.length}</div><div class="sub">支持 1v1 私教与 2–6 人小班共用计划</div></div>
+      <div class="kpi"><div class="label">名下在训学员</div><div class="val">${totalStu}${ent && !ent.isAdmin ? `<span class="muted" style="font-size:13px"> / ${ent.studentQuota}</span>` : ''}</div><div class="sub">${ent ? esc(ent.tierLabel) : '每位教练数据独立 · 建档保存初始记录'}</div></div>
+      <div class="kpi"><div class="label">进行中教学计划</div><div class="val">${activePlans.length}</div><div class="sub">支持 1v1 私教与 2–6 人小班跨场馆排课</div></div>
       <div class="kpi"><div class="label">待上课总节数</div><div class="val">${pendingLessons.length}</div><div class="sub">未上课可调序/插节 · 已上课永久锁定</div></div>
-      <div class="kpi"><div class="label">全馆综合技术均分</div><div class="val">${avgTech} <span class="muted" style="font-size:13px">/ 10</span></div><div class="sub">7 大类初阶 6 分 + 进阶前 K 项 4 分</div></div>
+      <div class="kpi"><div class="label">综合技术均分</div><div class="val">${avgTech} <span class="muted" style="font-size:13px">/ 10</span></div><div class="sub">7 大类：基础占 6 分 + 进阶选修占 4 分</div></div>
     </div>
     <div class="grid-2">
       <div class="panel">
@@ -694,31 +1050,34 @@ function renderToday() {
           <div class="right"><button class="btn btn-sm" onclick="switchView('plans')">查看全部计划</button></div>
         </div>
         <div class="panel-body">
-          ${showList.length ? showList.map(({ plan, lesson }) => `
+          ${showList.length ? showList.map(({ plan, lesson }) => {
+            const vName = lesson.venueName || plan.venueName;
+            return `
             <div class="list-card" onclick="openLessonFromToday('${esc(plan.id)}','${esc(lesson.id)}')">
-              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
                 <span class="chip chip-accent mono">${esc(lesson.moduleCode)}</span>
                 <strong>${esc(lesson.moduleTitle)}</strong>
+                ${vName ? `<span class="chip chip-info">📍 ${esc(vName)}</span>` : ''}
                 <span class="chip" style="margin-left:auto">${esc(lesson.plannedDate || '待定')} · ${lesson.minutes}'</span>
               </div>
               <div class="sec" style="font-size:12px">
                 计划：${esc(plan.name)}（第 ${lesson.seq}/${plan.totalLessons} 节）· 学员：${esc((plan.students || []).map(s => s.name).join('、'))}
               </div>
             </div>
-          `).join('') : `<div class="sec" style="padding:18px 0;text-align:center">暂无待上排课，先建档并创建教学计划吧。</div>`}
+          `; }).join('') : `<div class="sec" style="padding:18px 0;text-align:center">暂无待上排课，先建档并创建教学计划吧。</div>`}
         </div>
       </div>
 
       <div class="panel">
-        <div class="panel-head"><h2>V3.0 核心闭环指引</h2></div>
+        <div class="panel-head"><h2>独立教练闭环指引</h2></div>
         <div class="panel-body">
-          <div class="notice"><strong>1. 学员建档（口头摸底）</strong>：录入性别、体能年龄段与全大纲技术模块（默认 0=不会，无需下场测评），建档完自动生成第 1 条历史快照。</div>
-          <div class="notice"><strong>2. 零道具 6 维体能测评</strong>：全站姿、无心率无目测（爆发力 / 反应 / 移动 / 平衡 / 柔韧 / 耐力），生成专业六边形报告并直接联动 60 分钟课堂热身与脚步。</div>
-          <div class="notice"><strong>3. 灵活计划与课后独立打分</strong>：1v1 或 2–6 人小班共用一套计划；点开任意课次查看 60 分钟教案，课后每人独立勾选出勤与改分，出勤者自动冻结生成新的成长对比快照。</div>
+          <div class="notice"><strong>1. 跨场馆学员与排课</strong>：每位学员与每节课可独立标注所在场馆（公园球场 / 商业球馆 / 社区俱乐部），月底自动统计各场馆消课。</div>
+          <div class="notice"><strong>2. 零道具 6 维体能 + 内置秒表</strong>：全站姿 12 分钟测评内置球场秒表，自动生成六边形报告并联动 60 分钟课堂热身与脚步。</div>
+          <div class="notice"><strong>3. 个人品牌署名 + 微信只读分享短链</strong>：报告顶部显示您的教练名片与微信号，一键生成免登录只读短链发给学员微信查看。</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <button class="btn btn-primary btn-sm" onclick="openNewStudentModal()">+ 新建学员建档</button>
             <button class="btn btn-sm" onclick="openNewPlanModal()">+ 新建教学计划</button>
-            <button class="btn btn-sm" onclick="switchView('curriculum')">进入大纲配置中心</button>
+            <button class="btn btn-sm" onclick="switchView('account')">设置个人品牌 / 会员套餐</button>
           </div>
         </div>
       </div>
@@ -728,52 +1087,71 @@ function renderToday() {
 
 window.openLessonFromToday = async function(planId, lessonId) {
   await loadLessonDetail(planId, lessonId);
+  V3.mobilePane.plans = 'detail';
   switchView('plans');
+};
+
+window.openQuickStopwatch = async function() {
+  V3.studentTab = 'fitness';
+  V3.mobilePane.students = V3.students.length ? 'detail' : 'list';
+  if (V3.students.length && !V3.activeStudentId) V3.activeStudentId = V3.students[0].id;
+  await switchView('students');
 };
 
 /* ==================== 2. 学员档案与成长报告 + 6维体能 ==================== */
 function renderStudents() {
   const box = $('#view-students');
+  box.dataset.mobilePane = V3.mobilePane.students || 'list';
   const stu = V3.students.find(s => s.id === V3.activeStudentId) || V3.students[0] || null;
   if (stu && (!V3.activeStudentReport || V3.activeStudentReport.student.id !== stu.id)) {
     loadStudentReport(stu.id).then(() => { if (V3.view === 'students') renderStudents(); });
   }
 
   const leftList = `
-    <div class="panel">
-      <div class="panel-head">
-        <h2>学员列表 (${V3.students.length})</h2>
-        <div class="right"><button class="btn btn-primary btn-sm" onclick="openNewStudentModal()">+ 建档</button></div>
-      </div>
-      <div class="panel-body">
-        <div class="field"><input type="text" id="stuSearch" placeholder="按姓名/目标搜索…" oninput="filterStuCards(this.value)"></div>
-        <div id="stuCardList">
-          ${V3.students.length ? V3.students.map(s => `
-            <div class="list-card ${stu && s.id === stu.id ? 'active' : ''}" data-name="${esc(s.name + ' ' + s.target)}" onclick="selectStudent('${esc(s.id)}')">
-              <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-                <strong>${esc(s.name)}</strong>
-                <span class="chip">${s.gender === 'female' ? '女' : '男'} · ${esc(getAgeGroupName(s.fitnessAgeGroup))}</span>
-                <span class="chip chip-accent mono" style="margin-left:auto">${Number(s.overallScore || 0).toFixed(1)}/10</span>
+    <div class="mobile-master-col">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>学员列表 (${V3.students.length})</h2>
+          <div class="right"><button class="btn btn-primary btn-sm" onclick="openNewStudentModal()">+ 建档</button></div>
+        </div>
+        <div class="panel-body">
+          <div class="field"><input type="text" id="stuSearch" placeholder="按姓名/场馆/目标搜索…" oninput="filterStuCards(this.value)"></div>
+          <div id="stuCardList">
+            ${V3.students.length ? V3.students.map(s => `
+              <div class="list-card ${stu && s.id === stu.id ? 'active' : ''}" data-name="${esc(s.name + ' ' + s.target + ' ' + (s.venueName || ''))}" onclick="selectStudent('${esc(s.id)}')">
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap">
+                  <strong>${esc(s.name)}</strong>
+                  <span class="chip">${s.gender === 'female' ? '女' : '男'} · ${esc(getAgeGroupName(s.fitnessAgeGroup))}</span>
+                  ${s.venueName ? `<span class="chip chip-info">📍 ${esc(s.venueName)}</span>` : ''}
+                  <span class="chip chip-accent mono" style="margin-left:auto">${Number(s.overallScore || 0).toFixed(1)}/10</span>
+                </div>
+                <div class="sec" style="font-size:11.5px;display:flex;gap:8px;flex-wrap:wrap">
+                  <span>已掌握 ${s.masteredCount}/${s.totalModules} 模块</span>
+                  <span>体能指数：${s.latestFitnessIndex != null ? s.latestFitnessIndex + '分' : '待测'}</span>
+                </div>
               </div>
-              <div class="sec" style="font-size:11.5px;display:flex;gap:8px;flex-wrap:wrap">
-                <span>已掌握 ${s.masteredCount}/${s.totalModules} 模块</span>
-                <span>体能指数：${s.latestFitnessIndex != null ? s.latestFitnessIndex + '分' : '待测'}</span>
-              </div>
-            </div>
-          `).join('') : `<div class="sec" style="text-align:center;padding:24px 0">暂无学员，点击上方「+ 建档」或回首页导入示范数据。</div>`}
+            `).join('') : `<div class="sec" style="text-align:center;padding:24px 0">暂无学员，点击上方「+ 建档」或回首页导入示范数据。</div>`}
+          </div>
         </div>
       </div>
     </div>
   `;
 
   if (!stu) {
-    box.innerHTML = `<div class="split-2">${leftList}<div class="panel"><div class="panel-body">请选择或新建学员以查看报告。</div></div></div>`;
+    box.innerHTML = `<div class="split-2">${leftList}<div class="mobile-detail-col"><div class="panel"><div class="panel-body">请选择或新建学员以查看报告。</div></div></div></div>`;
     return;
   }
 
+  const mobileDetailBar = `
+    <div class="mobile-detail-bar">
+      <button type="button" class="btn btn-sm" onclick="setMobilePane('students','list')">← 学员列表</button>
+      <span class="title">${esc(stu.name)} · ${Number(stu.overallScore || 0).toFixed(1)}分</span>
+      <button type="button" class="btn btn-primary btn-sm" onclick="openNewPlanModal('${esc(stu.id)}')">排课</button>
+    </div>
+  `;
   const rpt = V3.activeStudentReport;
   const rightContent = rpt ? renderStudentDetailHTML(rpt) : `<div class="panel"><div class="panel-body">正在加载学员完整报告…</div></div>`;
-  box.innerHTML = `<div class="split-2">${leftList}<div>${rightContent}</div></div>`;
+  box.innerHTML = `<div class="split-2">${leftList}<div class="mobile-detail-col">${mobileDetailBar}${rightContent}</div></div>`;
 }
 
 window.filterStuCards = function(q) {
@@ -785,8 +1163,91 @@ window.filterStuCards = function(q) {
 };
 
 window.selectStudent = async function(id) {
+  V3.mobilePane.students = 'detail';
   await loadStudentReport(id);
   renderStudents();
+  if (window.innerWidth <= 768 && window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+
+function renderShareLinksHTML(studentId, reportType) {
+  const items = (V3.activeShareLinks || []).filter(x => !reportType || x.reportType === reportType);
+  if (!items.length) return '';
+  const typeLbl = t => t === 'fitness' ? '体能' : (t === 'lesson' ? '单课小报' : '技术');
+  return `
+    <div class="notice notice-accent" style="margin-top:10px">
+      <div style="font-weight:700;margin-bottom:6px">已生成的微信只读分享短链（免登录可看，已自动脱敏手机号）</div>
+      ${items.map(lk => {
+        const fullUrl = `${location.origin}${lk.sharePath || ('/s/' + lk.token)}`;
+        return `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px solid var(--hairline)">
+          <span class="chip">${esc(typeLbl(lk.reportType))}</span>
+          <span class="mono" style="font-size:12px">${esc(fullUrl)}</span>
+          <span class="sec" style="font-size:11px">到期 ${esc((lk.expiresAt || '').slice(0, 10))} · 浏览 ${lk.viewCount || 0} 次</span>
+          <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="showShareQrModal(${escJs(fullUrl)},'学员报告微信扫码')">扫码</button>
+            <button class="btn btn-sm" onclick="copyTextValue(${escJs(fullUrl)})">复制链接</button>
+            <a class="btn btn-sm" href="${esc(fullUrl)}" target="_blank" rel="noopener">预览打开</a>
+            <button class="btn btn-sm btn-danger" onclick="revokeShareLink('${esc(lk.token)}','${esc(studentId)}')">撤销</button>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+window.showShareQrModal = function(url, title) {
+  const qrSvg = window.PKB_QR ? window.PKB_QR.renderSvg(url, { size: 200 }) : '';
+  openModal(title || '微信扫码打开', `
+    <div style="text-align:center;padding:8px 0">
+      <div style="display:inline-block;padding:12px;background:#fff;border-radius:12px">${qrSvg}</div>
+      <div class="mono sec" style="font-size:12px;margin-top:10px;word-break:break-all">${esc(url)}</div>
+      <div class="sec" style="font-size:12px;margin-top:6px">学员/球友微信扫一扫或长按复制链接即可免登录查看</div>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">关闭</button>
+    <button class="btn btn-primary" onclick="copyTextValue(${escJs(url)})">复制链接</button>
+  `);
+};
+
+window.copyTextValue = async function(text) {
+  try {
+    if (navigator && navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+      toast('已复制到剪贴板，可直接发送微信');
+      return;
+    }
+  } catch (_) {}
+  await uiPrompt('复制链接发送微信', '当前浏览器未启用自动剪贴板，请全选复制下方内容：', { defaultValue: text });
+};
+
+window.createShareLink = async function(studentId, reportType) {
+  try {
+    const res = await window.PKB_API.saas.createShareLink({ studentId, reportType, expiresDays: 30 });
+    const fullUrl = `${location.origin}${res.sharePath || ('/s/' + res.token)}`;
+    await loadStudentReport(studentId);
+    renderStudents();
+    try { await navigator.clipboard.writeText(fullUrl); toast('已生成只读分享短链并复制到剪贴板'); }
+    catch (_) { toast('已生成只读分享短链'); }
+    showShareQrModal(fullUrl, reportType === 'fitness' ? '6 维体能报告微信分享' : '技术评估报告微信分享');
+  } catch (e) { toast('生成分享失败：' + e.message); }
+};
+
+window.createLessonShareLink = async function(studentId, planId, planLessonId) {
+  try {
+    const res = await window.PKB_API.saas.createShareLink({ studentId, reportType: 'lesson', planId, planLessonId, expiresDays: 30 });
+    const fullUrl = `${location.origin}${res.sharePath || ('/s/' + res.token)}`;
+    try { await navigator.clipboard.writeText(fullUrl); toast('已生成单课成长小报链接并复制到剪贴板'); }
+    catch (_) { toast('已生成单课成长小报链接'); }
+    showShareQrModal(fullUrl, '📱 单节课后成长小报（微信转发）');
+  } catch (e) { toast('生成小报失败：' + e.message); }
+};
+
+window.revokeShareLink = async function(tokenStr, studentId) {
+  try {
+    await window.PKB_API.saas.revokeShareLink(tokenStr);
+    await loadStudentReport(studentId);
+    toast('已撤销该分享短链');
+    renderStudents();
+  } catch (e) { toast('撤销失败：' + e.message); }
 };
 
 function renderStudentDetailHTML(rpt) {
@@ -805,19 +1266,21 @@ function renderStudentDetailHTML(rpt) {
           <h2 style="font-size:17px">${esc(s.name)}</h2>
           <div class="sec" style="font-size:12px;margin-top:2px">
             ${s.gender === 'female' ? '女' : '男'} · ${esc(getAgeGroupName(s.fitnessAgeGroup))}
+            ${s.venueName ? ' · 常约场馆：' + esc(s.venueName) : ''}
             ${s.racketBg ? ' · 球类基础：' + esc(s.racketBg) : ''}
             · 目标：${esc(s.target)}
             ${s.injury ? ' · <span style="color:var(--warn)">伤病提示：' + esc(s.injury) + '</span>' : ''}
           </div>
         </div>
         <div class="right">
+          <button class="btn btn-sm" onclick="openEditStudentModal('${esc(s.id)}')">编辑档案</button>
           <button class="btn btn-sm" onclick="openNewPlanModal('${esc(s.id)}')">为 TA 排教学计划</button>
-          <button class="btn btn-sm" onclick="captureManualSnapshot('${esc(s.id)}')">手动存快照</button>
+          <button class="btn btn-sm" onclick="captureManualSnapshot('${esc(s.id)}')">手动留存记录</button>
           <button class="btn btn-sm btn-danger" onclick="deleteV3Student('${esc(s.id)}')">删除</button>
         </div>
       </div>
       <div class="tabs">
-        <button class="tab-btn ${V3.studentTab === 'report' ? 'active' : ''}" onclick="setStudentTab('report')">综合能力报告与历史快照 (${snaps.length})</button>
+        <button class="tab-btn ${V3.studentTab === 'report' ? 'active' : ''}" onclick="setStudentTab('report')">综合能力报告与历史记录 (${snaps.length})</button>
         <button class="tab-btn ${V3.studentTab === 'fitness' ? 'active' : ''}" onclick="setStudentTab('fitness')">6 维零道具体能与六边形报告 (${(rpt.fitnessHistory || []).length})</button>
       </div>
     </div>
@@ -851,20 +1314,20 @@ function renderStudentReportTab(rpt, curSnap, prevSnap, snaps) {
   );
 
   const snapSelectHTML = snaps.length ? `
-    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px">
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="sec" style="font-size:12px">当前展示：</span>
-        <select style="width:auto;min-width:210px" onchange="changeSnapCompare('current', this.value)">
+    <div class="snap-select-row">
+      <div class="snap-select-item">
+        <span class="sec" style="font-size:12px;white-space:nowrap">当前展示：</span>
+        <select onchange="changeSnapCompare('current', this.value)">
           ${snaps.map((sn, i) => `<option value="${esc(sn.id)}" ${curSnap && sn.id === curSnap.id ? 'selected' : ''}>${i === 0 ? '[最新] ' : ''}${esc(sn.createdAt.slice(0, 16).replace('T', ' '))} · ${esc(getTriggerLabel(sn.triggerType))} (${sn.overallScore}分)</option>`).join('')}
         </select>
       </div>
-      <div style="display:flex;align-items:center;gap:6px">
-        <span class="sec" style="font-size:12px">对比基准：</span>
-        <select style="width:auto;min-width:210px" onchange="changeSnapCompare('prev', this.value)">
-          ${snaps.map((sn, i) => `<option value="${esc(sn.id)}" ${prevSnap && sn.id === prevSnap.id ? 'selected' : ''}>${i === snaps.length - 1 ? '[建档基线] ' : ''}${esc(sn.createdAt.slice(0, 16).replace('T', ' '))} (${sn.overallScore}分)</option>`).join('')}
+      <div class="snap-select-item">
+        <span class="sec" style="font-size:12px;white-space:nowrap">对比基准：</span>
+        <select onchange="changeSnapCompare('prev', this.value)">
+          ${snaps.map((sn, i) => `<option value="${esc(sn.id)}" ${prevSnap && sn.id === prevSnap.id ? 'selected' : ''}>${i === snaps.length - 1 ? '[初始记录] ' : ''}${esc(sn.createdAt.slice(0, 16).replace('T', ' '))} (${sn.overallScore}分)</option>`).join('')}
         </select>
       </div>
-      <span class="chip chip-info mono">快照版本 V${esc((curSnap && curSnap.curriculumVersion) || V3.config.version)}</span>
+      <span class="chip chip-info mono">大纲版本 V${esc((curSnap && curSnap.curriculumVersion) || V3.config.version)}</span>
     </div>
   ` : '';
 
@@ -885,40 +1348,46 @@ function renderStudentReportTab(rpt, curSnap, prevSnap, snaps) {
     `;
   }).join('');
 
+  const batchMap = V3._batchScores && V3._batchScoresStudentId === s.id ? V3._batchScores : null;
   const modRows = (live.modules || []).map(m => {
+    const curVal = batchMap && batchMap[m.code] !== undefined ? batchMap[m.code] : m.score;
     const scoreBtns = [0, 1, 2, 3, 4, 5].map(v =>
-      `<button type="button" class="score-pill ${m.score === v ? 'active' : ''}" onclick="quickSetModuleScore('${esc(s.id)}','${esc(m.code)}',${v})">${v}</button>`
+      `<button type="button" class="score-pill ${curVal === v ? 'active' : ''}" onclick="quickSetModuleScore('${esc(s.id)}','${esc(m.code)}',${v},this)">${v}</button>`
     ).join('');
     return `
-      <tr>
+      <tr data-mod-row="${esc(m.code)}">
         <td class="mono"><strong>${esc(m.code)}</strong></td>
         <td><span class="chip ${m.track === 'basic' ? 'chip-accent' : 'chip-info'}">${m.track === 'basic' ? '初阶' : (m.track === 'advanced' ? '进阶' : esc(m.track))}</span></td>
         <td>${esc(m.title)}</td>
-        <td>${m.practiceCount ? `<span class="chip chip-ok">已练 ${m.practiceCount} 次</span>` : `<span class="muted">${m.score > 0 ? '口头预填' : '未学(0分)'}</span>`}</td>
-        <td><div class="score-pills">${scoreBtns}</div></td>
+        <td>${m.practiceCount ? `<span class="chip chip-ok">已练 ${m.practiceCount} 次</span>` : `<span class="muted">${curVal > 0 ? '口头预填' : '未学(0分)'}</span>`}</td>
+        <td><div class="score-pills" data-quick-mod="${esc(m.code)}">${scoreBtns}</div></td>
       </tr>
     `;
   }).join('');
 
+  const batchCount = batchMap ? Object.keys(batchMap).length : 0;
   return `
     <div class="panel">
       <div class="panel-head">
         <h2>7 大技术类别 0–10 分报告</h2>
         <span class="chip chip-accent mono">综合均分 ${curScore.toFixed(1)} / 10</span>
-        ${totalDelta !== 0 ? `<span class="chip ${totalDelta > 0 ? 'chip-ok' : 'chip-danger'} mono">较对比基线 ${totalDelta > 0 ? '+' : ''}${totalDelta}</span>` : ''}
+        ${totalDelta !== 0 ? `<span class="chip ${totalDelta > 0 ? 'chip-ok' : 'chip-danger'} mono">较对比记录 ${totalDelta > 0 ? '+' : ''}${totalDelta}</span>` : ''}
         <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
-          <button class="btn btn-primary btn-sm" onclick="exportStudentTechReport('pdf')">导出技术报告 PDF</button>
-          <button class="btn btn-sm" onclick="openReportExportModal('tech')">预览 / 转发网页版</button>
+          <button class="btn btn-primary btn-sm" onclick="createShareLink('${esc(s.id)}','tech')">生成微信只读分享短链</button>
+          <button class="btn btn-sm" onclick="exportStudentTechReport('pdf')">导出 PDF</button>
+          <button class="btn btn-sm" onclick="openReportExportModal('tech')">预览 / 网页版</button>
         </div>
       </div>
       <div class="panel-body">
+        ${renderShareLinksHTML(s.id, 'tech')}
+        ${renderShareLinksHTML(s.id, 'lesson')}
         ${snapSelectHTML}
-        ${curSnap && curSnap.summaryNote ? `<div class="notice"><strong>快照备注：</strong>${esc(curSnap.summaryNote)}</div>` : ''}
+        ${curSnap && curSnap.summaryNote ? `<div class="notice"><strong>记录备注：</strong>${esc(curSnap.summaryNote)}</div>` : ''}
         <div class="grid-2" style="align-items:center">
           <div>${catCards}</div>
           <div class="radar-wrap" style="flex-direction:column">
             ${techRadar}
-            <div class="muted" style="font-size:11px">实线：当前选中快照 · 虚橙线：6分参考线 · 虚蓝线：对比历史快照</div>
+            <div class="muted" style="font-size:11px">实线：当前选中记录 · 虚橙线：6分参考线 · 虚蓝线：对比历史记录</div>
           </div>
         </div>
       </div>
@@ -927,7 +1396,11 @@ function renderStudentReportTab(rpt, curSnap, prevSnap, snaps) {
     <div class="panel">
       <div class="panel-head">
         <h2>全大纲技术模块评分明细（0=不会 起步 · 0~5分）</h2>
-        <div class="right"><button class="btn btn-sm btn-primary" onclick="captureManualSnapshot('${esc(s.id)}')">保存当前快照</button></div>
+        <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-sm ${batchMap ? 'chip-accent' : ''}" onclick="toggleBatchScoreMode('${esc(s.id)}')">${batchMap ? `⚡ 批量调分中 (${batchCount}项)` : '⚡ 开启批量调分'}</button>
+          ${batchMap && batchCount ? `<button class="btn btn-sm btn-primary" onclick="commitBatchScores('${esc(s.id)}', this)">一次提交 ${batchCount} 项改分</button>` : ''}
+          <button class="btn btn-sm btn-primary" onclick="captureManualSnapshot('${esc(s.id)}')">留存当前记录</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -944,19 +1417,81 @@ window.changeSnapCompare = function(which, snapId) {
   renderStudents();
 };
 
-window.quickSetModuleScore = async function(studentId, code, val) {
+window.toggleBatchScoreMode = function(studentId) {
+  if (V3._batchScores && V3._batchScoresStudentId === studentId) {
+    V3._batchScores = null;
+    V3._batchScoresStudentId = null;
+  } else {
+    V3._batchScores = {};
+    V3._batchScoresStudentId = studentId;
+  }
+  const sx = window.scrollX || 0, sy = window.scrollY || 0;
+  renderStudents();
+  if (window.scrollTo) window.scrollTo(sx, sy);
+};
+
+window.commitBatchScores = async function(studentId, btn) {
+  const map = V3._batchScores;
+  if (!map || !Object.keys(map).length) return toast('请先点击模块评分后再提交');
+  return withBusy(btn, async () => {
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
+    try {
+      const res = await api(`/v3/students/${encodeURIComponent(studentId)}/scores`, {
+        method: 'PUT',
+        body: JSON.stringify({ scores: map, createSnapshot: false })
+      });
+      V3._batchScores = null;
+      V3._batchScoresStudentId = null;
+      if (V3.activeStudentReport && res && res.assessment) {
+        V3.activeStudentReport.liveAssessment = res.assessment;
+      }
+      const stuIdx = V3.students.findIndex(x => x.id === studentId);
+      if (stuIdx >= 0 && res && res.assessment) {
+        V3.students[stuIdx].overallScore = res.assessment.overallScore;
+      }
+      toast(`已批量更新 ${Object.keys(map).length} 项模块评分`);
+      renderStudents();
+      if (window.scrollTo) window.scrollTo(sx, sy);
+    } catch (e) { toast('批量保存失败：' + e.message); }
+  });
+};
+
+window.quickSetModuleScore = async function(studentId, code, val, btnEl) {
+  if (V3._batchScores && V3._batchScoresStudentId === studentId) {
+    V3._batchScores[code] = val;
+    const grp = btnEl && btnEl.parentElement;
+    if (grp) {
+      grp.querySelectorAll('.score-pill').forEach((b, idx) => b.classList.toggle('active', idx === val));
+    }
+    const countEl = document.querySelector('#view-students .panel-head .btn');
+    const sx = window.scrollX || 0, sy = window.scrollY || 0;
+    renderStudents();
+    if (window.scrollTo) window.scrollTo(sx, sy);
+    return;
+  }
+  const sx = window.scrollX || 0, sy = window.scrollY || 0;
+  const grp = btnEl && btnEl.parentElement;
+  if (grp) {
+    grp.querySelectorAll('.score-pill').forEach((b, idx) => b.classList.toggle('active', idx === val));
+  }
   try {
-    await api(`/v3/students/${encodeURIComponent(studentId)}/scores`, {
+    const res = await api(`/v3/students/${encodeURIComponent(studentId)}/scores`, {
       method: 'PUT',
       body: JSON.stringify({ scores: { [code]: val }, createSnapshot: false })
     });
-    await loadStudentReport(studentId);
+    if (V3.activeStudentReport && res && res.assessment) {
+      V3.activeStudentReport.liveAssessment = res.assessment;
+    } else {
+      await loadStudentReport(studentId);
+    }
     const stuIdx = V3.students.findIndex(x => x.id === studentId);
     if (stuIdx >= 0 && V3.activeStudentReport) {
       V3.students[stuIdx].overallScore = V3.activeStudentReport.liveAssessment.overallScore;
+      V3.students[stuIdx].masteredCount = (V3.activeStudentReport.liveAssessment.modules || []).filter(m => m.score >= 2).length;
     }
     toast(`已更新 ${code} 为 ${val} 分`);
     renderStudents();
+    if (window.scrollTo) window.scrollTo(sx, sy);
   } catch (e) { toast('保存失败：' + e.message); }
 };
 
@@ -964,20 +1499,78 @@ window.captureManualSnapshot = async function(studentId) {
   try {
     await api(`/v3/students/${encodeURIComponent(studentId)}/snapshots`, {
       method: 'POST',
-      body: JSON.stringify({ triggerType: 'manual', summaryNote: '教练阶段性留存技术快照' })
+      body: JSON.stringify({ triggerType: 'manual', summaryNote: '教练阶段性留存成长记录' })
     });
     await loadStudentReport(studentId);
-    toast('已冻结保存新的历史报告快照');
+    toast('已保存新的历史成长记录');
     renderStudents();
   } catch (e) { toast('操作失败：' + e.message); }
 };
 
+window.openEditStudentModal = function(studentId) {
+  const s = (V3.activeStudentReport && V3.activeStudentReport.student && V3.activeStudentReport.student.id === studentId)
+    ? V3.activeStudentReport.student
+    : V3.students.find(x => x.id === studentId);
+  if (!s) return toast('找不到该学员信息');
+  const agOpts = ((V3.battery && V3.battery.ageGroups) || []).map(ag =>
+    `<option value="${esc(ag.id)}" ${ag.id === s.fitnessAgeGroup ? 'selected' : ''}>${esc(ag.name)}</option>`
+  ).join('');
+  openModal(`编辑学员档案 · ${s.name}`, `
+    <div class="grid-3">
+      <div class="field"><label>姓名 *</label><input type="text" id="es_name" value="${esc(s.name)}"></div>
+      <div class="field"><label>性别</label><select id="es_gender"><option value="male" ${s.gender==='male'?'selected':''}>男</option><option value="female" ${s.gender==='female'?'selected':''}>女</option></select></div>
+      <div class="field"><label>体能年龄段</label><select id="es_age">${agOpts}</select></div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>手机号</label><input type="text" id="es_phone" value="${esc(s.phone || '')}" placeholder="选填"></div>
+      <div class="field"><label>常约授课场馆</label><input type="text" id="es_venue" list="pkbVenueDatalist" value="${esc(s.venueName || '')}" placeholder="选择或输入场馆"></div>
+      <div class="field"><label>球类背景</label><input type="text" id="es_racket" value="${esc(s.racketBg || '')}" placeholder="如：网球3年"></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>目标水平</label><input type="text" id="es_target" value="${esc(s.target || '3.0')}" placeholder="如：3.0 / 3.5"></div>
+      <div class="field"><label>伤病/关节禁忌（选填）</label><input type="text" id="es_injury" value="${esc(s.injury || '')}" placeholder="无则留空"></div>
+    </div>
+    <div class="field"><label>内部教学备注</label><textarea id="es_notes" rows="2">${esc(s.notes || '')}</textarea></div>
+  `, `
+    <button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="submitEditStudent('${esc(studentId)}', this)">保存修改</button>
+  `);
+};
+
+window.submitEditStudent = async function(studentId, btn) {
+  return withBusy(btn, async () => {
+    const name = ($('#es_name').value || '').trim();
+    if (!name) return toast('姓名不能为空');
+    try {
+      await api(`/v3/students/${encodeURIComponent(studentId)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name,
+          gender: $('#es_gender').value,
+          fitnessAgeGroup: $('#es_age').value,
+          phone: ($('#es_phone').value || '').trim(),
+          venueName: ($('#es_venue').value || '').trim(),
+          racketBg: ($('#es_racket').value || '').trim(),
+          target: ($('#es_target').value || '').trim() || '3.0',
+          injury: ($('#es_injury').value || '').trim(),
+          notes: ($('#es_notes').value || '').trim()
+        })
+      });
+      closeModal();
+      await refreshAll();
+      toast('学员档案已更新');
+    } catch (e) { toast('保存失败：' + e.message); }
+  });
+};
+
 window.deleteV3Student = async function(studentId) {
-  if (!confirm('确认删除该学员档案？删除后不可恢复。')) return;
+  const yes = await uiConfirm('删除学员档案', '确认删除该学员档案？删除后其体能与历史记录将不再展示。', true);
+  if (!yes) return;
   try {
     await api(`/v3/students/${encodeURIComponent(studentId)}`, { method: 'DELETE' });
     V3.activeStudentId = null;
     V3.activeStudentReport = null;
+    V3.mobilePane.students = 'list';
     await refreshAll();
     toast('学员已删除');
   } catch (e) { toast('删除失败：' + e.message); }
@@ -1008,7 +1601,7 @@ function renderStudentFitnessTab(rpt) {
 
   const hintsHTML = latest && ((latest.trainingHints || []).length || (latest.safetyNotes || []).length) ? `
     <div class="notice notice-accent" style="margin-top:10px">
-      <strong>课堂 60 分钟联动与居家处方：</strong>
+      <strong>课堂 60 分钟联动与居家微练建议：</strong>
       ${(latest.trainingHints || []).map(h => `<div style="margin-top:4px">• <strong>${esc(h.dimName)}(${h.score}分)</strong>：${esc(h.classroomHint)}｜<em>居家：${esc(h.homeTip)}</em></div>`).join('')}
       ${(latest.safetyNotes || []).map(n => `<div style="margin-top:4px;color:var(--warn)">• ${esc(n)}</div>`).join('')}
     </div>
@@ -1054,11 +1647,13 @@ function renderStudentFitnessTab(rpt) {
           <h2>6 维体能六边形雷达图</h2>
           ${latest ? `<span class="chip chip-accent mono">综合指数 ${latest.totalIndex}/100</span>` : ''}
           ${latest ? `<div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
-            <button class="btn btn-primary btn-sm" onclick="exportStudentFitnessReport('pdf')">导出体能报告 PDF</button>
-            <button class="btn btn-sm" onclick="openReportExportModal('fitness')">预览 / 转发网页版</button>
+            <button class="btn btn-primary btn-sm" onclick="createShareLink('${esc(s.id)}','fitness')">生成微信只读分享短链</button>
+            <button class="btn btn-sm" onclick="exportStudentFitnessReport('pdf')">导出 PDF</button>
+            <button class="btn btn-sm" onclick="openReportExportModal('fitness')">预览 / 网页版</button>
           </div>` : ''}
         </div>
         <div class="panel-body">
+          ${renderShareLinksHTML(s.id, 'fitness')}
           <div class="radar-wrap">${hexSVG}</div>
           ${latest ? `<div class="muted" style="font-size:11px;text-align:center;margin-bottom:8px">橙虚线：同龄同性别基准(60分) · 实线：最新测评(${esc(latest.testDate)})${prev ? ' · 蓝虚线：历史首次对比' : ''}</div>` : ''}
           <div>${dimBadges}</div>
@@ -1068,9 +1663,33 @@ function renderStudentFitnessTab(rpt) {
 
       <div class="panel">
         <div class="panel-head">
-          <h2>录入零道具球场测评（全站姿 · 无心率无目测）</h2>
+          <h2>录入零道具球场测评（全站姿 · 6 维专用秒表）</h2>
         </div>
         <div class="panel-body">
+          <div class="stopwatch-bar" style="flex-direction:column;align-items:stretch">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">
+              <button type="button" class="btn btn-sm ${swMode==='power'?'btn-primary':''}" data-sw-mode="power" onclick="setStopwatchMode('power')">10次半蹲计时</button>
+              <button type="button" class="btn btn-sm ${swMode==='mobility'?'btn-primary':''}" data-sw-mode="mobility" onclick="setStopwatchMode('mobility')">20s滑步摸线</button>
+              <button type="button" class="btn btn-sm ${swMode==='balance'?'btn-primary':''}" data-sw-mode="balance" onclick="setStopwatchMode('balance')">60s单腿平衡</button>
+              <button type="button" class="btn btn-sm ${swMode==='endurance'?'btn-primary':''}" data-sw-mode="endurance" onclick="setStopwatchMode('endurance')">90s边线往返</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+              <div class="sw-head">
+                <span style="font-size:12px;font-weight:700">⏱ 球场秒表</span>
+                <span class="mono stopwatch-time" id="swDisplay">${swMode==='mobility'?'00:20.0':(swMode==='endurance'?'01:30.0':'00:00.0')}</span>
+                <span class="chip" id="swCue">${getSwCueText()}</span>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="swToggleBtn" onclick="toggleCourtStopwatch()">开始</button>
+              <button type="button" class="btn btn-sm" onclick="resetCourtStopwatch()">复位</button>
+              <button type="button" class="btn btn-sm" onclick="fillStopwatchTo('power')">填入爆发力(秒)</button>
+              <button type="button" class="btn btn-sm" onclick="fillStopwatchTo('balance')">填入平衡(秒)</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding-top:6px;border-top:1px dashed var(--hairline-2)" id="swCountBar" ${(swMode==='mobility'||swMode==='endurance')?'':'hidden'}>
+              <button type="button" class="btn btn-sm" onclick="bumpCourtSwCount(-1)">-1</button>
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1;min-width:130px" onclick="bumpCourtSwCount(1)">+1 计次 (<span id="swCountVal">${swCount}</span>)</button>
+              <button type="button" class="btn btn-sm" onclick="fillStopwatchCountTo()">填入${swMode==='mobility'?'移动(次)':'耐力(趟)'}</button>
+            </div>
+          </div>
           <div class="grid-3">
             <div class="field"><label>测评日期</label><input type="date" id="fit_date" value="${todayStr()}"></div>
             <div class="field"><label>性别</label>
@@ -1081,6 +1700,10 @@ function renderStudentFitnessTab(rpt) {
             </div>
           </div>
           ${formInputs}
+          <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;margin-bottom:10px;cursor:pointer">
+            <input type="checkbox" id="fit_create_snap" checked>
+            <span>同步留存一份体能成长记录（方便后续对比进步曲线）</span>
+          </label>
           <button class="btn btn-primary" style="width:100%" onclick="submitStudentFitness('${esc(s.id)}', this)">保存 6 维体能测评并生成六边形报告</button>
         </div>
       </div>
@@ -1088,11 +1711,163 @@ function renderStudentFitnessTab(rpt) {
   `;
 }
 
+let swTimer = null;
+let swRunning = false;
+let swElapsedMs = 0;
+let swLastTick = 0;
+let swMode = 'power'; // 'power' | 'mobility' | 'balance' | 'endurance'
+let swCount = 0;
+let swAlertedHalf = false;
+let swAlertedDone = false;
+
+function getSwTargetMs() {
+  if (swMode === 'mobility') return 20000;
+  if (swMode === 'balance') return 60000;
+  if (swMode === 'endurance') return 90000;
+  return 0;
+}
+
+function getSwCueText() {
+  if (swMode === 'power') return '正向计时 · 10次半蹲秒数 → 填入爆发力';
+  if (swMode === 'mobility') return '20s 倒计时响铃 · 教练口数单边摸线次数';
+  if (swMode === 'balance') return '正向计时 · 达 60s 自动封顶提示 → 填入平衡';
+  if (swMode === 'endurance') return '90s 倒计时响铃 · 教练口数单边往返趟数';
+  return '10次半蹲 / 20s滑步 / 60s平衡 / 90s往返';
+}
+
+function formatStopwatch(ms) {
+  const clamped = Math.max(0, ms);
+  const tenths = Math.floor(clamped / 100);
+  const sTotal = Math.floor(tenths / 10);
+  const mins = Math.floor(sTotal / 60);
+  const secs = sTotal % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}.${tenths % 10}`;
+}
+
+function updateStopwatchUI() {
+  const disp = $('#swDisplay');
+  const btn = $('#swToggleBtn');
+  const cue = $('#swCue');
+  const target = getSwTargetMs();
+  const isCountdown = swMode === 'mobility' || swMode === 'endurance';
+  const showMs = isCountdown ? Math.max(0, target - swElapsedMs) : (swMode === 'balance' ? Math.min(60000, swElapsedMs) : swElapsedMs);
+
+  if (disp) disp.textContent = formatStopwatch(showMs);
+  if (btn) btn.textContent = swRunning ? '暂停' : (swElapsedMs > 0 ? '继续' : '开始');
+  if (cue) {
+    if (isCountdown && swElapsedMs >= target) {
+      cue.textContent = swMode === 'mobility' ? '20s 到！请手输摸线次数到移动栏' : '90s 到！请手输往返趟数到耐力栏';
+      cue.className = 'chip chip-ok';
+    } else if (swMode === 'balance' && swElapsedMs >= 60000) {
+      cue.textContent = '已满 60s 上限！可直接填入平衡栏';
+      cue.className = 'chip chip-ok';
+    } else if (swMode === 'endurance' && swElapsedMs >= 45000) {
+      cue.textContent = '90s 倒计时已过半（剩余 < 45s）';
+      cue.className = 'chip chip-accent';
+    } else {
+      cue.textContent = getSwCueText();
+      cue.className = 'chip';
+    }
+  }
+}
+
+window.setStopwatchMode = function(mode) {
+  swMode = mode || 'power';
+  window.resetCourtStopwatch();
+  document.querySelectorAll('[data-sw-mode]').forEach(el => {
+    const active = el.dataset.swMode === swMode;
+    el.classList.toggle('btn-primary', active);
+  });
+  const bar = $('#swCountBar');
+  if (bar) {
+    const showCount = swMode === 'mobility' || swMode === 'endurance';
+    bar.hidden = !showCount;
+    const fillBtn = bar.querySelector('button:last-child');
+    if (fillBtn) fillBtn.textContent = swMode === 'mobility' ? '填入移动(次)' : '填入耐力(趟)';
+  }
+};
+
+window.toggleCourtStopwatch = function() {
+  if (swRunning) {
+    swRunning = false;
+    clearInterval(swTimer);
+    swTimer = null;
+    updateStopwatchUI();
+    return;
+  }
+  const target = getSwTargetMs();
+  const isCountdown = swMode === 'mobility' || swMode === 'endurance';
+  if ((isCountdown || swMode === 'balance') && swElapsedMs >= target) {
+    swElapsedMs = 0;
+    swAlertedHalf = false;
+    swAlertedDone = false;
+  }
+  swRunning = true;
+  swLastTick = Date.now();
+  swTimer = setInterval(() => {
+    const now = Date.now();
+    swElapsedMs += (now - swLastTick);
+    swLastTick = now;
+    if (swMode === 'endurance' && swElapsedMs >= 45000 && !swAlertedHalf) {
+      swAlertedHalf = true;
+      playCourtBeep('half');
+    }
+    if ((isCountdown || swMode === 'balance') && target > 0 && swElapsedMs >= target && !swAlertedDone) {
+      swAlertedDone = true;
+      swElapsedMs = target;
+      swRunning = false;
+      clearInterval(swTimer);
+      swTimer = null;
+      playCourtBeep('done');
+    }
+    updateStopwatchUI();
+  }, 80);
+  updateStopwatchUI();
+};
+
+window.resetCourtStopwatch = function() {
+  swRunning = false;
+  clearInterval(swTimer);
+  swTimer = null;
+  swElapsedMs = 0;
+  swCount = 0;
+  swAlertedHalf = false;
+  swAlertedDone = false;
+  const cv = $('#swCountVal');
+  if (cv) cv.textContent = '0';
+  updateStopwatchUI();
+};
+
+window.bumpCourtSwCount = function(delta) {
+  swCount = Math.max(0, swCount + (Number(delta) || 0));
+  const cv = $('#swCountVal');
+  if (cv) cv.textContent = String(swCount);
+};
+
+window.fillStopwatchCountTo = function() {
+  const dim = swMode === 'endurance' ? 'endurance' : 'mobility';
+  const el = $('#fit_val_' + dim);
+  if (!el) return toast('未找到对应输入栏');
+  el.value = String(swCount);
+  toast(`已将 ${swCount} 填入「${dim === 'mobility' ? '移动' : '耐力'}」栏`);
+};
+
+window.fillStopwatchTo = function(dimKey) {
+  const el = $('#fit_val_' + dimKey);
+  if (!el) return toast('未找到对应输入栏');
+  let secs = Math.round((swElapsedMs / 1000) * 10) / 10;
+  if (dimKey === 'balance') secs = Math.min(60, secs);
+  if (secs <= 0) return toast('请先启动秒表计时');
+  el.value = String(secs);
+  toast(`已将 ${secs} 秒填入「${dimKey === 'power' ? '爆发力' : '平衡'}」测评栏`);
+};
+
 window.submitStudentFitness = async function(studentId, btn) {
   return withBusy(btn, async () => {
     const gender = $('#fit_gender').value;
     const ageGroup = $('#fit_age').value;
     const testDate = $('#fit_date').value || todayStr();
+    const createSnapshot = Boolean($('#fit_create_snap') && $('#fit_create_snap').checked);
     const raw = {};
     for (const dim of (V3.battery.dimensions || [])) {
       const skipped = $('#fit_skip_' + dim.key).checked;
@@ -1112,12 +1887,12 @@ window.submitStudentFitness = async function(studentId, btn) {
     try {
       await api(`/v3/students/${encodeURIComponent(studentId)}/fitness`, {
         method: 'POST',
-        body: JSON.stringify({ testDate, gender, ageGroup, raw })
+        body: JSON.stringify({ testDate, gender, ageGroup, raw, createSnapshot })
       });
       await refreshAll();
       V3.studentTab = 'fitness';
       await loadStudentReport(studentId);
-      toast('已保存 6 维球场体能报告，并联动 60 分钟课堂适配！');
+      toast(createSnapshot ? '已保存 6 维体能报告并同步留存成长记录！' : '已保存 6 维球场体能报告，并联动 60 分钟课堂适配！');
       renderStudents();
     } catch (e) { toast('体能提交失败：' + e.message); }
   });
@@ -1126,6 +1901,7 @@ window.submitStudentFitness = async function(studentId, btn) {
 /* ==================== 3. 教学计划与 60 分钟教案 + 课后独立打分 ==================== */
 function renderPlans() {
   const box = $('#view-plans');
+  box.dataset.mobilePane = V3.mobilePane.plans || 'list';
   const plan = V3.plans.find(p => p.id === V3.activePlanId) || V3.plans[0] || null;
   if (plan) V3.activePlanId = plan.id;
 
@@ -1138,15 +1914,24 @@ function renderPlans() {
       <div class="panel-body">
         ${V3.plans.length ? V3.plans.map(p => `
           <div class="list-card ${plan && p.id === plan.id ? 'active' : ''}" onclick="selectPlan('${esc(p.id)}')">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap">
               <strong>${esc(p.name)}</strong>
+              ${p.venueName ? `<span class="chip chip-info">📍 ${esc(p.venueName)}</span>` : ''}
               <span class="chip ${p.packageType==='solo'?'chip-accent':'chip-info'}" style="margin-left:auto">${p.packageType==='solo'?'1v1私教':'小班('+(p.students||[]).length+'人)'}</span>
             </div>
             <div class="sec" style="font-size:11.5px;margin-bottom:6px">
-              学员：${esc((p.students||[]).map(s=>s.name).join('、'))} · ${p.defaultMinutes}'/节
+              学员进度：${(p.students||[]).map(s => {
+                const used = s.usedLessonsInPlan || 0;
+                const rem = Math.max(0, (p.totalLessons || 0) - used);
+                const makeup = Math.max(0, (p.usedLessons || 0) - used);
+                return `${esc(s.name)}(已上${used}/${p.totalLessons}${makeup > 0 ? `·待补${makeup}` : `·余${rem}`})`;
+              }).join('、')} · ${p.defaultMinutes}'/节${p.defaultStartTime ? ' · ' + esc(p.defaultStartTime) : ''}
             </div>
             <div class="bar-bg"><div class="bar-fill" style="width:${p.totalLessons?Math.round((p.usedLessons/p.totalLessons)*100):0}%"></div></div>
-            <div class="mono sec" style="font-size:11px;margin-top:4px">已上 ${p.usedLessons} / ${p.totalLessons} 节</div>
+            <div class="mono sec" style="font-size:11px;margin-top:4px;display:flex;align-items:center;justify-content:space-between">
+              <span>已上 ${p.usedLessons} / ${p.totalLessons} 节</span>
+              <button class="btn btn-sm btn-danger" onclick="event.stopPropagation();deleteV3Plan('${esc(p.id)}')">删计划</button>
+            </div>
           </div>
         `).join('') : `<div class="sec" style="text-align:center;padding:24px 0">暂无教学计划，点右上角「+ 新建」为个人或小班排课。</div>`}
       </div>
@@ -1154,7 +1939,7 @@ function renderPlans() {
   `;
 
   if (!plan) {
-    box.innerHTML = `<div class="split-plan">${planListHTML}<div class="panel"><div class="panel-body">请选择或新建教学计划。</div></div></div>`;
+    box.innerHTML = `<div class="split-plan"><div class="mobile-master-col">${planListHTML}</div><div class="mobile-detail-col"><div class="panel"><div class="panel-body">请选择或新建教学计划。</div></div></div></div>`;
     return;
   }
 
@@ -1169,13 +1954,15 @@ function renderPlans() {
     const isSel = activeLes && l.id === activeLes.id;
     const canMoveUp = !locked && idx > 0 && lessons[idx - 1].status !== 'completed';
     const canMoveDown = !locked && idx < lessons.length - 1;
+    const lesVenue = l.venueName || plan.venueName;
     return `
       <div class="list-card ${isSel ? 'active' : ''}" onclick="openPlanLesson('${esc(plan.id)}','${esc(l.id)}')">
-        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
+        <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;flex-wrap:wrap">
           <span class="mono sec" style="font-size:11.5px">#${l.seq}</span>
           <span class="chip ${locked?'chip-ok':'chip-accent'} mono">${esc(l.moduleCode)}${l.secondaryModuleCode ? '+'+esc(l.secondaryModuleCode) : ''}</span>
           <strong style="font-size:13px">${esc(l.moduleTitle)}</strong>
-          <span class="chip ${locked?'chip-ok':''}" style="margin-left:auto">${locked ? '🔒 已上完锁定' : (l.plannedDate || '待定')} · ${l.minutes}'</span>
+          ${lesVenue ? `<span class="chip chip-info">📍 ${esc(lesVenue)}</span>` : ''}
+          <span class="chip ${locked?'chip-ok':''}" style="margin-left:auto">${locked ? '🔒 已上完锁定' : ((l.plannedDate || '待定') + (l.startTime ? ' ' + esc(l.startTime) : ''))} · ${l.minutes}'</span>
         </div>
         ${!locked ? `
           <div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px" onclick="event.stopPropagation()">
@@ -1190,18 +1977,26 @@ function renderPlans() {
     `;
   }).join('');
 
+  const mobileDetailBar = `
+    <div class="mobile-detail-bar">
+      <button type="button" class="btn btn-sm" onclick="setMobilePane('plans','list')">← 计划与课次</button>
+      <span class="title">${activeLes ? `第${activeLes.seq}节 · ${esc(activeLes.moduleCode)} ${esc(activeLes.moduleTitle)}` : esc(plan.name)}</span>
+    </div>
+  `;
+
   const rightPanel = V3.activeLessonDetail && activeLes && V3.activeLessonDetail.lesson.id === activeLes.id
     ? renderLessonWorkspaceHTML(plan, V3.activeLessonDetail)
     : `<div class="panel"><div class="panel-body">正在加载第 ${activeLes ? activeLes.seq : ''} 节 60 分钟教案…</div></div>`;
 
   box.innerHTML = `
     <div class="split-plan">
-      <div>
+      <div class="mobile-master-col">
         ${planListHTML}
         <div class="panel">
           <div class="panel-head">
             <h2>课次编排（${lessons.length} 节）</h2>
-            <div class="right">
+            <div class="right" style="display:flex;gap:4px;flex-wrap:wrap">
+              <button class="btn btn-sm" onclick="openShiftPlanDatesModal('${esc(plan.id)}')">📅 顺延调课</button>
               <button class="btn btn-sm" onclick="openExtendPlanModal('${esc(plan.id)}')">+ 续课</button>
               <button class="btn btn-sm" onclick="openAddStudentToPlanModal('${esc(plan.id)}')">+ 插班加人</button>
             </div>
@@ -1209,7 +2004,7 @@ function renderPlans() {
           <div class="panel-body">${lessonsHTML}</div>
         </div>
       </div>
-      <div>${rightPanel}</div>
+      <div class="mobile-detail-col">${mobileDetailBar}${rightPanel}</div>
     </div>
   `;
 }
@@ -1218,12 +2013,15 @@ window.selectPlan = async function(planId) {
   V3.activePlanId = planId;
   V3.activeLessonId = null;
   V3.activeLessonDetail = null;
+  V3.mobilePane.plans = 'list';
   renderPlans();
 };
 
 window.openPlanLesson = async function(planId, lessonId) {
+  V3.mobilePane.plans = 'detail';
   await loadLessonDetail(planId, lessonId);
   renderPlans();
+  if (window.innerWidth <= 768 && window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
 };
 
 window.movePlanLesson = async function(planId, lessonId, dir) {
@@ -1246,7 +2044,8 @@ window.movePlanLesson = async function(planId, lessonId, dir) {
 };
 
 window.removePlanLesson = async function(planId, lessonId) {
-  if (!confirm('确认删除该未上课次？')) return;
+  const yes = await uiConfirm('删除未上课次', '确认删除该未上课次？后续课次序号将自动重排。', true);
+  if (!yes) return;
   try {
     const updated = await api(`/v3/plans/${encodeURIComponent(planId)}/lessons/${encodeURIComponent(lessonId)}`, { method: 'DELETE' });
     const pi = V3.plans.findIndex(p => p.id === planId);
@@ -1258,6 +2057,20 @@ window.removePlanLesson = async function(planId, lessonId) {
   } catch (e) { toast('删除失败：' + e.message); }
 };
 
+window.deleteV3Plan = async function(planId) {
+  const yes = await uiConfirm('删除教学计划', '确认删除该教学计划？已关联的历史成长记录不受影响。', true);
+  if (!yes) return;
+  try {
+    await api(`/v3/plans/${encodeURIComponent(planId)}`, { method: 'DELETE' });
+    V3.activePlanId = null;
+    V3.activeLessonId = null;
+    V3.activeLessonDetail = null;
+    V3.mobilePane.plans = 'list';
+    await refreshAll();
+    toast('已删除教学计划');
+  } catch (e) { toast('删除失败：' + e.message); }
+};
+
 function renderLessonWorkspaceHTML(plan, detail) {
   const les = detail.lesson;
   const pc = detail.planContent || {};
@@ -1266,11 +2079,17 @@ function renderLessonWorkspaceHTML(plan, detail) {
   const planObj = V3.plans.find(p => p.id === plan.id);
   const planLesson = planObj ? (planObj.lessons || []).find(l => l.id === les.id) : null;
   const reviews = (planLesson && planLesson.reviews) || [];
+  const lesVenue = les.venueName || plan.venueName;
+  const prefillList = (V3.pendingReviewPrefill && V3.pendingReviewPrefill.lessonId === les.id) ? V3.pendingReviewPrefill.reviews : null;
 
   const firstMicro = pc.firstLessonMicroTalk
     ? `<div class="notice notice-accent"><strong>${esc(pc.firstLessonMicroTalk)}</strong></div>` : '';
+  const rotationBox = pc.rotationPlan
+    ? `<div class="notice" style="border-left:3px solid var(--info)"><strong>👥 课堂人数与轮转组织（${pc.groupSize || students.length}人）：</strong>${esc(pc.rotationPlan)}</div>` : '';
   const safetyBox = (pc.safetyAlerts || []).length
-    ? `<div class="notice notice-warn"><strong>安全与伤病提醒：</strong>${pc.safetyAlerts.map(esc).join('；')}</div>` : '';
+    ? `<div class="notice notice-warn"><strong>⚠️ 重点安全与伤病提醒：</strong>${pc.safetyAlerts.map(esc).join('；')}</div>` : '';
+  const generalTipBox = pc.generalSafetyTip
+    ? `<div class="muted" style="font-size:11.5px;margin-top:6px">💡 常规球场提示：${esc(pc.generalSafetyTip)}</div>` : '';
 
   const segsHTML = (pc.segments || []).map((seg, i) => `
     <div style="padding:12px 14px;border:1px solid var(--hairline);border-radius:8px;background:var(--surface-2);margin-bottom:10px">
@@ -1290,7 +2109,7 @@ function renderLessonWorkspaceHTML(plan, detail) {
       ${seg.secondaryContent ? `<div class="notice" style="margin-top:6px">${esc(seg.secondaryContent)}</div>` : ''}
       ${seg.restTip ? `<div class="sec" style="font-size:12px;margin-top:6px">休息节奏：${esc(seg.restTip)}</div>` : ''}
       ${(seg.fitnessLink || []).length ? `<div style="margin-top:6px;color:var(--info);font-size:12px">🏃 <strong>体能短板课堂联动</strong>：${seg.fitnessLink.map(esc).join('｜')}</div>` : ''}
-      ${(seg.homePrescriptions || []).length ? `<div style="margin-top:6px;color:var(--ok);font-size:12px">🏠 <strong>课后居家处方</strong>：${seg.homePrescriptions.map(esc).join('｜')}</div>` : ''}
+      ${(seg.homePrescriptions || []).length ? `<div style="margin-top:6px;color:var(--ok);font-size:12px">🏠 <strong>课后居家练习</strong>：${seg.homePrescriptions.map(esc).join('｜')}</div>` : ''}
     </div>
   `).join('');
 
@@ -1298,16 +2117,24 @@ function renderLessonWorkspaceHTML(plan, detail) {
   if (locked) {
     reviewSection = `
       <div class="panel">
-        <div class="panel-head"><h2>🔒 本课已完成结算 · 每位学员独立记录</h2></div>
+        <div class="panel-head">
+          <h2>🔒 本课已完成结算 · 每位学员独立记录</h2>
+          <div class="right">
+            <button class="btn btn-sm" onclick="reopenLessonReview('${esc(plan.id)}','${esc(les.id)}', this)">🔓 解锁更正本节评分</button>
+          </div>
+        </div>
         <div class="panel-body">
           ${reviews.map(rv => {
             const st = students.find(x => x.id === rv.studentId);
-            return `<div class="notice">
-              <strong>${esc(st ? st.name : rv.studentId)}</strong> ·
-              <span class="chip ${rv.attend==='present'?'chip-ok':'chip-warn'}">${rv.attend==='present'?'出勤':'缺席(未改分)'}</span>
-              ${rv.attend==='present' ? ` · 课后得分：<span class="mono">${esc(JSON.stringify(rv.moduleScores))}</span>` : ''}
-              ${rv.rpe ? ` · RPE ${rv.rpe}/10` : ''}
-              ${rv.feedback ? `<div class="sec" style="margin-top:4px">点评：${esc(rv.feedback)}</div>` : ''}
+            return `<div class="notice" style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div>
+                <strong>${esc(st ? st.name : rv.studentId)}</strong> ·
+                <span class="chip ${rv.attend==='present'?'chip-ok':'chip-warn'}">${rv.attend==='present'?'出勤':'缺席(未扣课时)'}</span>
+                ${rv.attend==='present' ? ` · 课后得分：<span class="mono">${esc(Object.entries(rv.moduleScores || {}).map(([k, v]) => `${k} ${v}分`).join(' · ') || '沿用原分')}</span>` : ''}
+                ${rv.feedback ? `<div class="sec" style="margin-top:4px">点评：${esc(rv.feedback)}</div>` : ''}
+                ${rv.homework ? `<div class="sec" style="margin-top:2px">作业：${esc(rv.homework)}</div>` : ''}
+              </div>
+              <button class="btn btn-primary btn-sm" onclick="createLessonShareLink('${esc(rv.studentId)}','${esc(plan.id)}','${esc(les.id)}')">📱 转发单课成长小报</button>
             </div>`;
           }).join('')}
         </div>
@@ -1318,51 +2145,70 @@ function renderLessonWorkspaceHTML(plan, detail) {
       <div class="panel">
         <div class="panel-head">
           <h2>课后独立点评与打分（仅评本课模块 ${esc(pc.moduleCode)}${pc.secondaryModule ? ' + ' + esc(pc.secondaryModule.code) : ''}）</h2>
-          <span class="chip">出勤者自动生成新快照</span>
+          <span class="chip">出勤者自动留存成长记录 · 留空则保持原分</span>
         </div>
         <div class="panel-body">
           <div class="grid-2">
             <div class="field"><label>上课完成日期</label><input type="date" id="rev_date" value="${les.plannedDate || todayStr()}"></div>
-            <div class="field"><label>本课教练总结（选填）</label><input type="text" id="rev_coach_note" placeholder="如：整体脚步到位率提升明显"></div>
+            <div class="field"><label>本课教练总结（选填）</label><input type="text" id="rev_coach_note" value="${esc(les.coachNote || '')}" placeholder="如：整体脚步到位率提升明显"></div>
           </div>
-          ${students.map(st => `
-            <div style="padding:12px;border:1px solid var(--hairline-2);border-radius:8px;background:var(--surface-2);margin-bottom:10px" data-rev-stu="${esc(st.id)}">
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
+          ${students.map(st => {
+            const pf = prefillList ? prefillList.find(x => x.studentId === st.id) : null;
+            const pfAttend = pf ? pf.attend : 'present';
+            const isAbsent = pfAttend === 'absent';
+            const pfMain = pf && pf.moduleScores && pf.moduleScores[pc.moduleCode] !== undefined
+              ? String(pf.moduleScores[pc.moduleCode])
+              : (st.currentModuleScore > 0 ? String(st.currentModuleScore) : '');
+            const pfSec = pf && pc.secondaryModule && pf.moduleScores && pf.moduleScores[pc.secondaryModule.code] !== undefined
+              ? String(pf.moduleScores[pc.secondaryModule.code])
+              : '';
+            const usedInPlan = st.usedLessonsInPlan || 0;
+            return `
+            <div style="padding:12px;border:1px solid var(--hairline-2);border-radius:8px;background:var(--surface-2);margin-bottom:10px;${isAbsent ? 'opacity:.65' : ''}" data-rev-stu="${esc(st.id)}">
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
                 <strong>${esc(st.name)}</strong>
                 <span class="chip">当前 ${esc(pc.moduleCode)}：${st.currentModuleScore || 0} 分</span>
-                <select style="width:auto;margin-left:auto" id="rev_att_${esc(st.id)}">
-                  <option value="present" selected>出勤（更新分数并扣1课时）</option>
-                  <option value="absent">缺席（保持原分 · 不扣课时）</option>
+                <span class="chip">计划已上 ${usedInPlan}/${plan.totalLessons} 节</span>
+                <select style="width:auto;margin-left:auto" id="rev_att_${esc(st.id)}" onchange="toggleReviewAttendRow('${esc(st.id)}', this.value)">
+                  <option value="present" ${!isAbsent?'selected':''}>出勤（更新分数并扣1课时）</option>
+                  <option value="absent" ${isAbsent?'selected':''}>缺席（不动分 · 不扣个人课时）</option>
                 </select>
               </div>
-              <div class="grid-2">
+              <div class="${pc.secondaryModule ? 'grid-2' : 'field'}" style="margin-bottom:8px">
                 <div>
                   <label style="font-size:11.5px">${esc(pc.moduleCode)} 课后新评分 (0–5)</label>
-                  <select id="rev_sc_${esc(st.id)}">
-                    ${[0,1,2,3,4,5].map(v => `<option value="${v}" ${v === (st.currentModuleScore || 0) ? 'selected' : ''}>${esc(getScoreScaleLabel(v))}</option>`).join('')}
+                  <select id="rev_sc_${esc(st.id)}" ${isAbsent?'disabled':''}>
+                    <option value="" ${pfMain===''?'selected':''}>— 暂沿用当前 ${st.currentModuleScore || 0} 分（只记出勤）—</option>
+                    ${[0,1,2,3,4,5].map(v => `<option value="${v}" ${pfMain===String(v)?'selected':''}>${esc(getScoreScaleLabel(v))}</option>`).join('')}
                   </select>
                 </div>
                 ${pc.secondaryModule ? `
                   <div>
                     <label style="font-size:11.5px">副模块 ${esc(pc.secondaryModule.code)} 评分 (0–5)</label>
-                    <select id="rev_sec_${esc(st.id)}">
-                      ${[0,1,2,3,4,5].map(v => `<option value="${v}">${esc(getScoreScaleLabel(v))}</option>`).join('')}
+                    <select id="rev_sec_${esc(st.id)}" ${isAbsent?'disabled':''}>
+                      <option value="" ${pfSec===''?'selected':''}>— 暂不修改副模块分 —</option>
+                      ${[0,1,2,3,4,5].map(v => `<option value="${v}" ${pfSec===String(v)?'selected':''}>${esc(getScoreScaleLabel(v))}</option>`).join('')}
                     </select>
                   </div>
-                ` : `
-                  <div>
-                    <label style="font-size:11.5px">主观疲劳 RPE (1–10)</label>
-                    <input type="number" min="1" max="10" id="rev_rpe_${esc(st.id)}" value="${Math.min(10, pc.rpeTarget || 6)}">
-                  </div>
-                `}
+                ` : ''}
               </div>
               <div class="grid-2" style="margin-top:8px">
-                <input type="text" id="rev_fb_${esc(st.id)}" placeholder="给 ${esc(st.name)} 的课后点评（如：引拍更快）">
-                <input type="text" id="rev_hw_${esc(st.id)}" placeholder="居家作业（如：对墙颠球 50 次）">
+                <div>
+                  <input type="text" id="rev_fb_${esc(st.id)}" value="${esc(pf ? pf.feedback : '')}" placeholder="给 ${esc(st.name)} 的课后点评（点下方秒填）">
+                  <div class="tag-row">
+                    ${(PKB_C.QUICK_FEEDBACK_TAGS || []).slice(0, 3).map(t => `<button type="button" class="tag-btn" onclick="appendRevTag('rev_fb_${esc(st.id)}','${esc(t)}')">+ ${esc(t)}</button>`).join('')}
+                  </div>
+                </div>
+                <div>
+                  <input type="text" id="rev_hw_${esc(st.id)}" value="${esc(pf ? pf.homework : '')}" placeholder="居家作业（点下方秒填）" ${isAbsent?'disabled':''}>
+                  <div class="tag-row">
+                    ${(PKB_C.QUICK_HOMEWORK_TAGS || []).slice(0, 3).map(t => `<button type="button" class="tag-btn" onclick="appendRevTag('rev_hw_${esc(st.id)}','${esc(t)}')">+ ${esc(t)}</button>`).join('')}
+                  </div>
+                </div>
               </div>
             </div>
-          `).join('')}
-          <button class="btn btn-primary" style="width:100%" onclick="submitLessonCompletion('${esc(plan.id)}','${esc(les.id)}', this)">确认完成上课：各自更新评分 + 锁定课次 + 生成快照</button>
+          `; }).join('')}
+          <button class="btn btn-primary" style="width:100%" onclick="submitLessonCompletion('${esc(plan.id)}','${esc(les.id)}', this)">确认完成上课：各自更新评分 + 锁定课次 + 留存记录</button>
         </div>
       </div>
     `;
@@ -1373,19 +2219,57 @@ function renderLessonWorkspaceHTML(plan, detail) {
       <div class="panel-head">
         <h2>第 ${les.seq} 节 · ${esc(pc.moduleCode)} ${esc(pc.moduleTitle)}</h2>
         ${pc.secondaryModule ? `<span class="chip chip-info">+合练 ${esc(pc.secondaryModule.code)} ${esc(pc.secondaryModule.title)}</span>` : ''}
-        <span class="chip chip-accent mono">${pc.totalMinutes || 60} 分钟</span>
-        <span class="chip mono" style="margin-left:auto">建议 RPE ≤ ${pc.rpeTarget || 7}</span>
+        ${lesVenue ? `<span class="chip chip-info">📍 ${esc(lesVenue)}</span>` : ''}
+        ${les.startTime ? `<span class="chip">🕒 ${esc(les.startTime)}</span>` : ''}
+        <span class="chip chip-accent mono" style="margin-left:auto">${pc.totalMinutes || 60} 分钟</span>
       </div>
       <div class="panel-body">
         <div class="notice"><strong>教学目标：</strong>${esc(pc.goal)}${pc.remedialFocus ? `<div class="sec" style="margin-top:4px"><strong>常见纠错重点：</strong>${esc(pc.remedialFocus)}</div>` : ''}</div>
         ${firstMicro}
+        ${rotationBox}
         ${safetyBox}
         ${segsHTML}
+        ${generalTipBox}
       </div>
     </div>
     ${reviewSection}
   `;
 }
+
+window.toggleReviewAttendRow = function(studentId, attend) {
+  const isAbsent = attend === 'absent';
+  const row = document.querySelector(`[data-rev-stu="${studentId}"]`);
+  if (row) row.style.opacity = isAbsent ? '0.65' : '1';
+  ['#rev_sc_', '#rev_sec_', '#rev_hw_'].forEach(prefix => {
+    const el = $(prefix + studentId);
+    if (el) el.disabled = isAbsent;
+  });
+};
+
+window.appendRevTag = function(inputId, tag) {
+  const el = $('#' + inputId);
+  if (!el || el.disabled) return;
+  const cur = (el.value || '').trim();
+  if (cur.includes(tag)) return;
+  el.value = cur ? `${cur}；${tag}` : tag;
+};
+
+window.reopenLessonReview = async function(planId, lessonId, btn) {
+  const yes = await uiConfirm('解锁并更正课后评分', '将无损撤回本课生成的评分增量、练习次数、个人已扣课时与本次课后记录，解锁后即可重新核对保存。确认继续？');
+  if (!yes) return;
+  return withBusy(btn, async () => {
+    try {
+      const res = await api(`/v3/plans/${encodeURIComponent(planId)}/lessons/${encodeURIComponent(lessonId)}/reopen`, {
+        method: 'POST', body: '{}'
+      });
+      V3.pendingReviewPrefill = { lessonId, reviews: res.previousReviews || [] };
+      await refreshAll();
+      await loadLessonDetail(planId, lessonId);
+      toast('已解锁本课次，已为您回填原点评内容，修改后重新提交即可');
+      renderPlans();
+    } catch (e) { toast('解锁失败：' + e.message); }
+  });
+};
 
 window.submitLessonCompletion = async function(planId, lessonId, btn) {
   return withBusy(btn, async () => {
@@ -1393,17 +2277,15 @@ window.submitLessonCompletion = async function(planId, lessonId, btn) {
     if (!detail) return;
     const studentReviews = (detail.students || []).map(st => {
       const attend = $('#rev_att_' + st.id).value;
-      const score = Number($('#rev_sc_' + st.id).value);
+      const scVal = $('#rev_sc_' + st.id).value;
       const secEl = $('#rev_sec_' + st.id);
-      const rpeEl = $('#rev_rpe_' + st.id);
       return {
         studentId: st.id,
         attend,
-        score,
-        secondaryScore: secEl ? Number(secEl.value) : undefined,
-        rpe: rpeEl ? Number(rpeEl.value) : 6,
+        score: attend === 'present' && scVal !== '' ? Number(scVal) : undefined,
+        secondaryScore: attend === 'present' && secEl && secEl.value !== '' ? Number(secEl.value) : undefined,
         feedback: ($('#rev_fb_' + st.id).value || '').trim(),
-        homework: ($('#rev_hw_' + st.id).value || '').trim()
+        homework: attend === 'present' ? ($('#rev_hw_' + st.id).value || '').trim() : ''
       };
     });
     try {
@@ -1415,22 +2297,23 @@ window.submitLessonCompletion = async function(planId, lessonId, btn) {
           studentReviews
         })
       });
+      V3.pendingReviewPrefill = null;
       await refreshAll();
       await loadLessonDetail(planId, lessonId);
-      toast(`课次已锁定！为 ${(res.generatedSnapshots || []).length} 名出勤学员自动生成了历史成长快照`);
+      toast(`课次已锁定！为 ${(res.generatedSnapshots || []).length} 名出勤学员自动留存了课后成长记录`);
       renderPlans();
     } catch (e) { toast('结算失败：' + e.message); }
   });
 };
 
-/* ==================== 4. 大纲热配置中心 ==================== */
+/* ==================== 4. 教学大纲与算分设置 ==================== */
 function renderCurriculumConfig() {
   const box = $('#view-curriculum');
   const cfg = V3.config || { tracks: [], categories: [], modules: [] };
 
   const catSummary = (cfg.categories || []).map(c => {
     const w = c.trackWeights || {};
-    return `<span class="chip">${esc(c.name)} (初${w.basic||0}/进${w.advanced||0}, topK=${c.advTopK||2})</span>`;
+    return `<span class="chip">${esc(c.name)} (初${w.basic||0}/进${w.advanced||0}, 进阶计分取最高 ${c.advTopK||2} 项)</span>`;
   }).join(' ');
 
   const modRows = (cfg.modules || []).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0)).map((m) => `
@@ -1452,7 +2335,8 @@ function renderCurriculumConfig() {
     <div class="panel">
       <div class="panel-head">
         <h2>配置驱动课程体系（修改保存后全平台立即同步 · 历史报告不受影响）</h2>
-        <div class="right">
+        <div class="right" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-sm" onclick="openEditWeightsModal()">⚖️ 类别权重 / 计分项数</button>
           <button class="btn btn-sm" onclick="openAddTrackModal()">+ 新增高阶/赛道</button>
           <button class="btn btn-sm btn-primary" onclick="openEditModuleModal(null)">+ 新增技术模块</button>
           <button class="btn btn-sm btn-danger" onclick="resetDefaultCurriculum()">恢复出厂默认大纲</button>
@@ -1480,7 +2364,7 @@ async function persistCurriculumConfig(newCfg, msg) {
     V3.config = newCfg;
     V3.activeLessonDetail = null;
     await refreshAll();
-    toast(msg || '大纲配置已热更新并同步全平台');
+    toast(msg || '大纲设置已更新并同步全平台');
   } catch (e) { toast('配置保存失败：' + e.message); }
 }
 
@@ -1495,12 +2379,54 @@ window.deleteConfigModule = async function(code) {
 };
 
 window.resetDefaultCurriculum = async function() {
-  if (!confirm('确认恢复为默认 V2.2 大纲（B01-B12 + A01-A22）？')) return;
+  const yes = await uiConfirm('恢复出厂默认大纲', '确认恢复为默认 V2.2 大纲（B01-B12 + A01-A22）？您的私有定制配置将被覆盖。', true);
+  if (!yes) return;
   try {
     await api('/v3/curriculum/config/reset', { method: 'POST', body: '{}' });
     await refreshAll();
     toast('已恢复默认大纲配置');
   } catch (e) { toast('恢复失败：' + e.message); }
+};
+
+window.openEditWeightsModal = function() {
+  const cfg = V3.config || { categories: [], tracks: [] };
+  const cats = cfg.categories || [];
+  const rows = cats.map(c => {
+    const tw = c.trackWeights || {};
+    return `
+      <div style="padding:10px 12px;border:1px solid var(--hairline);border-radius:8px;background:var(--surface-2);margin-bottom:8px" data-wt-cat="${esc(c.id)}">
+        <div style="font-weight:700;margin-bottom:6px">${esc(c.name)} <span class="mono sec">(${esc(c.id)})</span></div>
+        <div class="grid-3">
+          <div class="field" style="margin-bottom:0"><label>初阶满分权重</label><input type="number" step="0.5" min="0" max="10" class="wt_basic" value="${Number(tw.basic != null ? tw.basic : 6)}"></div>
+          <div class="field" style="margin-bottom:0"><label>进阶满分权重</label><input type="number" step="0.5" min="0" max="10" class="wt_adv" value="${Number(tw.advanced != null ? tw.advanced : 4)}"></div>
+          <div class="field" style="margin-bottom:0"><label>进阶选修计最高几项</label><input type="number" min="1" max="10" class="wt_topk" value="${Number(c.advTopK || 2)}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+  openModal('配置 7 大技术类别权重与进阶计分项数', `
+    <div class="notice">每个类别按「基础必学 + 进阶选修中得分最高的几项」按比例折算为 0–10 分。调整后全平台学员综合技术分将按新规则实时重算（已留存的历史记录不受影响）。</div>
+    <div style="max-height:380px;overflow:auto">${rows}</div>
+  `, `
+    <button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="submitWeightsConfig()">保存权重并全平台同步</button>
+  `);
+};
+
+window.submitWeightsConfig = async function() {
+  const cfg = JSON.parse(JSON.stringify(V3.config));
+  document.querySelectorAll('[data-wt-cat]').forEach(el => {
+    const cid = el.dataset.wtCat;
+    const cat = (cfg.categories || []).find(c => c.id === cid);
+    if (!cat) return;
+    const wb = Math.max(0, Math.min(10, Number(el.querySelector('.wt_basic').value) || 0));
+    const wa = Math.max(0, Math.min(10, Number(el.querySelector('.wt_adv').value) || 0));
+    if (wb + wa <= 0) return;
+    cat.trackWeights = { ...(cat.trackWeights || {}), basic: wb, advanced: wa };
+    cat.advTopK = Math.max(1, Math.min(10, Math.round(Number(el.querySelector('.wt_topk').value) || 2)));
+  });
+  closeModal();
+  await persistCurriculumConfig(cfg, '已更新 7 大类别权重与进阶计分项数');
 };
 
 /* ==================== 5. 6 维体能参考指南 ==================== */
@@ -1523,7 +2449,281 @@ function renderFitnessGuide() {
   `;
 }
 
-/* ==================== 6. 系统设置与备份 ==================== */
+/* ==================== 6. 会员套餐 · 个人品牌与跨场馆统计 ==================== */
+function renderAccountView() {
+  const box = $('#view-account');
+  const st = window.PKB_API ? window.PKB_API.status() : { authenticated: false };
+  if (!st.authenticated) {
+    box.innerHTML = `<div class="panel"><div class="panel-body">
+      <div class="notice notice-accent">登录后可查看会员套餐、设置个人品牌名片（将展示于 PDF 及微信只读分享报告），并统计每月跨场馆消课。</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-primary" onclick="handleRegisterBtn()">免费注册（赠 14 天试用）</button>
+        <button class="btn" onclick="handleAuthBtn()">已有账号登录</button>
+      </div>
+    </div></div>`;
+    return;
+  }
+  const summary = V3.saasSummary;
+  if (!summary || !summary.entitlement) {
+    box.innerHTML = `<div class="panel"><div class="panel-body">正在加载您的会员与品牌档案…</div></div>`;
+    window.PKB_API.saas.me(false).then(r => { if (r) { V3.saasSummary = r; if (V3.view === 'account') renderAccountView(); } }).catch(() => {});
+    return;
+  }
+
+  const ent = summary.entitlement;
+  const u = ent.user || st.user || {};
+  const catalog = summary.catalog || [];
+  const orders = summary.orders || [];
+  const venueStats = summary.venueStats || [];
+  const selectedMonth = summary.selectedMonth || V3.saasMonth || todayStr().slice(0, 7);
+  const availableMonths = summary.availableMonths && summary.availableMonths.length ? summary.availableMonths : [selectedMonth];
+  const ref = V3.referralSummary || summary.referralSummary || { inviteCode: u.inviteCode || '', invitedCount: 0, bonusDaysEarned: 0 };
+  const leads = V3.leads || [];
+  const pct = ent.isAdmin ? 0 : Math.min(100, Math.round((ent.activeStudents / Math.max(1, ent.studentQuota)) * 100));
+  const promoPath = ref.inviteCode ? `/c/${ref.inviteCode}` : '';
+  const promoFullUrl = promoPath ? `${location.origin}${promoPath}` : '';
+  const promoQrSvg = promoFullUrl && window.PKB_QR ? window.PKB_QR.renderSvg(promoFullUrl, { size: 132 }) : '';
+
+  const catalogHTML = catalog.filter(p => p.priceCents > 0).map(p => `
+    <div style="padding:12px;border:1px solid var(--hairline-2);border-radius:10px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+        <strong>${esc(p.name)}</strong>
+        <span class="chip chip-accent mono">¥${(p.priceCents / 100).toFixed(0)} / ${p.durationDays}天</span>
+      </div>
+      <div class="sec" style="font-size:12px">最高支持 <strong>${p.studentQuota}</strong> 名在训学员 · 微信只读分享 · 个人品牌名片 · 私有大纲</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:auto">
+        <button class="btn btn-primary btn-sm" onclick="submitCreateSaasOrder('${esc(p.code)}','wechat_native')">微信支付下单</button>
+        <button class="btn btn-sm" onclick="submitCreateSaasOrder('${esc(p.code)}','alipay')">支付宝下单</button>
+      </div>
+    </div>
+  `).join('');
+
+  box.innerHTML = `
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>会员权益与学员名额</h2>
+          <span class="chip ${ent.isExpired ? 'chip-warn' : 'chip-ok'}">${esc(ent.tierLabel)}</span>
+        </div>
+        <div class="panel-body">
+          ${ent.isExpired ? `<div class="notice notice-warn"><strong>已到期（只读保护模式）：</strong>历史报告与全部数据导出仍可正常使用；请续费或兑换激活码恢复新增与排课。</div>` : ''}
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <span>在训学员名额：<strong>${ent.activeStudents}</strong> / ${ent.isAdmin ? '不限' : ent.studentQuota}</span>
+            <span class="sec" style="font-size:12px">${ent.daysLeft != null ? `剩余 ${ent.daysLeft} 天（到期：${esc((ent.expiresAt || '').slice(0, 10))}）` : '长期有效'}</span>
+          </div>
+          ${!ent.isAdmin ? `<div class="bar-bg" style="margin-bottom:14px"><div class="bar-fill" style="width:${pct}%"></div></div>` : ''}
+          <div class="notice">
+            <strong>激活码 / 体验卡兑换</strong>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <input type="text" id="acc_redeem_code" placeholder="输入兑换码（如 PKB-XXXX-XXXX）" style="flex:1;min-width:180px">
+              <button class="btn btn-primary btn-sm" onclick="submitRedeemSaasCode(this)">立即兑换</button>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:10px">${catalogHTML}</div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>个人品牌名片（自动印在报告与推广页）</h2></div>
+        <div class="panel-body">
+          <div class="grid-2">
+            <div class="field"><label>教练姓名 / 主理人署名</label><input type="text" id="prof_display" value="${esc(u.displayName || '')}" placeholder="如：林教练"></div>
+            <div class="field"><label>报告抬头品牌名称</label><input type="text" id="prof_brand" value="${esc(u.brandTitle || '')}" placeholder="如：ACE 匹克球私教工作室"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>资质认证标签</label><input type="text" id="prof_cert" value="${esc(u.certification || '')}" placeholder="如：PPR / IPTPA 认证教练"></div>
+            <div class="field"><label>微信号（展示于分享名片便于转介绍）</label><input type="text" id="prof_wechat" value="${esc(u.wechatId || '')}" placeholder="如：PickleCoach_Lin"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label>常驻城市</label><input type="text" id="prof_city" value="${esc(u.homeCity || '')}" placeholder="如：上海"></div>
+            <div class="field"><label>联系电话</label><input type="text" id="prof_phone" value="${esc(u.phone || '')}" placeholder="选填"></div>
+          </div>
+          <div class="field"><label>推广主打语（展示在个人预约名片首屏）</label><input type="text" id="prof_promo_hl" value="${esc(u.promoHeadline || '')}" placeholder="如：前网球省队助教 · 专注零基础快速上场与3.5竞技突破"></div>
+          <div class="field"><label>常驻授课场馆清单</label><input type="text" id="prof_promo_venues" value="${esc(u.promoVenues || '')}" placeholder="如：虹口匹克球馆 / 世纪公园球场（周三、周末开班）"></div>
+          <div class="field"><label>报告页脚签名语</label><input type="text" id="prof_footer" value="${esc(u.brandFooter || '')}" placeholder="如：每周三/六在虹口球馆开班，欢迎预约复测"></div>
+          <button class="btn btn-primary" onclick="submitCoachProfile(this)">保存个人品牌与推广名片</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>🔥 推广名片二维码 & 邀请同行教练</h2>
+          ${ref.inviteCode ? `<span class="chip chip-accent mono">邀请码 ${esc(ref.inviteCode)}</span>` : ''}
+        </div>
+        <div class="panel-body">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            ${promoQrSvg ? `<div style="padding:8px;background:#fff;border-radius:10px;flex:none">${promoQrSvg}</div>` : ''}
+            <div style="flex:1;min-width:200px">
+              <div style="font-weight:700;margin-bottom:4px">球友预约体验课 / 微信扫码名片</div>
+              <div class="sec" style="font-size:12px;margin-bottom:8px">转发给球友或发朋友圈，球友免登录扫码即可查看您的资质与课程并提交体验课预约。</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                ${promoFullUrl ? `<button class="btn btn-primary btn-sm" onclick="copyTextValue(${escJs(promoFullUrl)})">复制推广名片链接</button>` : ''}
+                ${promoPath ? `<a class="btn btn-sm" href="${esc(promoPath)}" target="_blank" rel="noopener">预览名片页</a>` : ''}
+                ${ref.inviteCode ? `<button class="btn btn-sm" onclick="copyTextValue(${escJs(ref.inviteCode)})">复制同行邀请码</button>` : ''}
+              </div>
+              <div class="notice" style="margin-top:10px;margin-bottom:0">
+                <strong>邀请同行奖励：</strong>已成功邀请 <strong>${ref.invitedCount || 0}</strong> 位同行教练注册，累计已获赠 <strong>+${ref.bonusDaysEarned || 0} 天</strong>专业版权益（每邀 1 位双方各得 +7 天）。
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>📥 球友体验预约线索 (${leads.length})</h2>
+          <div class="right"><button class="btn btn-sm" onclick="refreshLeadsInbox()">刷新线索</button></div>
+        </div>
+        <div class="panel-body">
+          ${leads.length ? `<div style="max-height:280px;overflow:auto">${leads.map(ld => `
+            <div class="list-card" style="cursor:default">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px">
+                <strong>${esc(ld.name)}</strong>
+                <span class="mono chip">${esc(ld.contact)}</span>
+                <span class="chip ${ld.status==='new'?'chip-accent':(ld.status==='converted'?'chip-ok':'')}">${ld.status==='new'?'待跟进':(ld.status==='contacted'?'已联系':(ld.status==='converted'?'已转学员':'已归档'))}</span>
+                <span class="sec" style="font-size:11px;margin-left:auto">${esc((ld.createdAt || '').slice(0, 10))}</span>
+              </div>
+              <div class="sec" style="font-size:12px">意向：${esc(ld.interestType)}${ld.racketBg ? ' · 背景：' + esc(ld.racketBg) : ''}${ld.note ? ' · 备注：' + esc(ld.note) : ''}</div>
+              ${ld.status !== 'converted' ? `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+                ${ld.status === 'new' ? `<button class="btn btn-sm" onclick="handleCoachLead('${esc(ld.id)}','contacted')">标记已联系</button>` : ''}
+                <button class="btn btn-primary btn-sm" onclick="handleCoachLead('${esc(ld.id)}','convert')">一键转为正式学员</button>
+                <button class="btn btn-sm" onclick="handleCoachLead('${esc(ld.id)}','archived')">归档</button>
+              </div>` : ''}
+            </div>
+          `).join('')}</div>` : `<div class="sec">暂无外部预约线索。把您的「推广名片链接」或小程序分享给球友，提交预约后将实时显示在这里。</div>`}
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>月度跨场馆授课与消课统计</h2>
+          <div class="right">
+            <select style="width:auto;padding:4px 10px" onchange="changeSaasMonth(this.value)">
+              ${availableMonths.map(ym => `<option value="${esc(ym)}" ${ym===selectedMonth?'selected':''}>${esc(ym)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="panel-body">
+          ${venueStats.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>授课场馆</th><th>总排课</th><th>已完课消课</th><th>授课总时长</th><th>服务人次</th></tr></thead>
+            <tbody>${venueStats.map(v => `<tr><td><strong>📍 ${esc(v.venueName)}</strong></td><td class="mono">${v.totalLessons} 节</td><td class="mono chip-ok">${v.completedLessons} 节</td><td class="mono">${v.completedHours != null ? v.completedHours : 0} 小时</td><td class="mono">${v.studentAttendances != null ? v.studentAttendances : 0} 人次</td></tr>`).join('')}</tbody>
+          </table></div>` : `<div class="sec">${esc(selectedMonth)} 暂无场馆排课记录，新建计划或编辑课次时填写场馆即可自动按月汇总。</div>`}
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>我的订阅与兑换订单 (${orders.length})</h2></div>
+        <div class="panel-body">
+          ${orders.length ? `<div class="table-wrap"><table>
+            <thead><tr><th>订单号</th><th>套餐</th><th>金额</th><th>状态</th><th>时间</th></tr></thead>
+            <tbody>${orders.map(o => `<tr>
+              <td class="mono" style="font-size:11.5px">${esc(o.id)}</td>
+              <td>${esc(o.planCode)}${o.redeemCode ? ` (${esc(o.redeemCode)})` : ''}</td>
+              <td class="mono">¥${(Number(o.amountCents || 0) / 100).toFixed(0)}</td>
+              <td><span class="chip ${o.status==='paid'?'chip-ok':'chip-warn'}">${o.status==='paid'?'已开通':'待支付确认'}</span></td>
+              <td class="sec" style="font-size:11.5px">${esc((o.createdAt || '').slice(0, 16).replace('T', ' '))}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>` : `<div class="sec">暂无订阅或兑换订单记录。</div>`}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+window.changeSaasMonth = async function(ym) {
+  V3.saasMonth = ym;
+  try {
+    V3.saasSummary = await window.PKB_API.saas.me({ month: ym, interactive: false });
+    renderAccountView();
+  } catch (e) { toast('切换月份失败：' + e.message); }
+};
+
+window.refreshLeadsInbox = async function() {
+  try {
+    const r = await window.PKB_API.saas.listLeads();
+    V3.leads = (r && r.items) || [];
+    renderAccountView();
+  } catch (e) { toast('刷新线索失败：' + e.message); }
+};
+
+window.handleCoachLead = async function(leadId, action) {
+  try {
+    if (action === 'convert') {
+      const yes = await uiConfirm('转为正式学员', '确认将该预约线索一键建档为您的正式在训学员（自动占 1 名学员名额并生成初始能力报告）？');
+      if (!yes) return;
+      const res = await window.PKB_API.saas.updateLead(leadId, { action: 'convert' });
+      toast('已成功建档为正式学员！');
+      if (res && res.convertedStudentId) V3.activeStudentId = res.convertedStudentId;
+      await refreshAll();
+      return;
+    }
+    await window.PKB_API.saas.updateLead(leadId, { status: action });
+    await refreshLeadsInbox();
+    toast('线索状态已更新');
+  } catch (e) { toast('操作失败：' + e.message); }
+};
+
+window.submitCreateSaasOrder = async function(planCode, paymentChannel) {
+  try {
+    const res = await window.PKB_API.saas.createOrder({ planCode, paymentChannel });
+    V3.saasSummary = await window.PKB_API.saas.me(V3.saasMonth ? { month: V3.saasMonth } : false);
+    renderAccountView();
+    const ord = res && res.order;
+    if (ord) {
+      const payQrSvg = ord.payQrPayload && window.PKB_QR ? window.PKB_QR.renderSvg(ord.payQrPayload, { size: 172 }) : '';
+      openModal('订阅订单已生成 · 扫码支付', `
+        <div class="notice notice-accent" style="text-align:center">
+          <div><strong>订单号：</strong><span class="mono">${esc(ord.id)}</span></div>
+          <div style="margin:4px 0 10px"><strong>套餐：</strong>${esc(ord.planName)} · <strong>应付：</strong><strong style="color:var(--accent)">¥${(ord.amountCents / 100).toFixed(2)}</strong></div>
+          ${payQrSvg ? `<div style="display:inline-block;padding:10px;background:#fff;border-radius:10px;margin:4px 0">${payQrSvg}</div>` : ''}
+          <div class="mono sec" style="font-size:11.5px;margin-top:6px;word-break:break-all">${esc(ord.payQrPayload || '')}</div>
+          <div class="sec" style="margin-top:8px;text-align:left">请使用${ord.paymentChannel === 'alipay' ? '支付宝' : '微信'}扫码支付，或凭订单号联系平台主理人确认入账；确认后会员天数与学员名额将立即叠加生效。</div>
+        </div>
+      `, `<button class="btn btn-primary" onclick="closeModal()">知道了</button>`);
+    }
+  } catch (e) { toast('创建订单失败：' + e.message); }
+};
+
+window.submitRedeemSaasCode = async function(btn) {
+  return withBusy(btn, async () => {
+    const code = ($('#acc_redeem_code').value || '').trim();
+    if (!code) return toast('请输入兑换码');
+    try {
+      const r = await window.PKB_API.saas.redeemCode(code);
+      toast(`兑换成功！已增加 ${r.durationDays} 天会员权益`);
+      await refreshAll();
+      renderAccountView();
+    } catch (e) { toast('兑换失败：' + e.message); }
+  });
+};
+
+window.submitCoachProfile = async function(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const r = await window.PKB_API.saas.updateProfile({
+        displayName: ($('#prof_display').value || '').trim(),
+        brandTitle: ($('#prof_brand').value || '').trim(),
+        certification: ($('#prof_cert').value || '').trim(),
+        wechatId: ($('#prof_wechat').value || '').trim(),
+        homeCity: ($('#prof_city').value || '').trim(),
+        phone: ($('#prof_phone').value || '').trim(),
+        promoHeadline: ($('#prof_promo_hl').value || '').trim(),
+        promoVenues: ($('#prof_promo_venues').value || '').trim(),
+        brandFooter: ($('#prof_footer').value || '').trim()
+      });
+      V3.saasSummary = r;
+      updateAuthUI();
+      toast('个人品牌与推广名片已保存，导出 PDF 与分享页面将自动使用新署名');
+      renderAccountView();
+    } catch (e) { toast('保存名片失败：' + e.message); }
+  });
+};
+
+/* ==================== 7. 系统设置与备份 ==================== */
 function renderSettings() {
   const box = $('#view-settings');
   box.innerHTML = `
@@ -1547,30 +2747,253 @@ function renderSettings() {
         </div>
       </div>
       <div class="panel">
-        <div class="panel-head"><h2>账号与数据库备份</h2></div>
+        <div class="panel-head"><h2>账号与数据备份</h2></div>
         <div class="panel-body">
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <button class="btn btn-primary" onclick="window.PKB_API && window.PKB_API.exportAll()">导出全库 JSON 备份</button>
-            <button class="btn" onclick="importV3DemoData()">导入 V3.0 示范数据</button>
+            <button class="btn btn-primary" onclick="window.PKB_API && window.PKB_API.exportAll()">导出本人完整数据备份</button>
+            <button class="btn" onclick="triggerImportBackup()">导入个人备份恢复</button>
+            <button class="btn" onclick="importV3DemoData()">导入示范学员数据</button>
             <button class="btn btn-danger" onclick="window.PKB_API && (window.PKB_API.logout(), refreshAll())">退出登录</button>
           </div>
-          <div class="sec" style="font-size:12px">所有历史报告快照、6 维体能与 60 分钟计划均安全存储在本地 SQLite 数据库中。</div>
+          <input type="file" id="pkbBackupFileInput" accept=".json,application/json" hidden onchange="handleBackupFileSelected(this)">
+          <div class="sec" style="font-size:12px">每位教练账号下的数据互相独立保密；导出的备份文件仅包含您名下的学员、体能、历史记录与教学计划，支持随时在本账号内安全恢复。</div>
         </div>
       </div>
     </div>
     <div class="panel">
-      <div class="panel-head"><h2>安全设置 · 修改管理员密码（改密后将注销旧会话令牌）</h2></div>
+      <div class="panel-head"><h2>安全设置 · 修改登录密码（改密后将注销旧会话令牌）</h2></div>
       <div class="panel-body">
         <div class="grid-3">
           <div class="field"><label>当前密码</label><input type="password" id="pw_old" autocomplete="current-password" placeholder="输入原密码"></div>
           <div class="field"><label>新密码（至少 10 位）</label><input type="password" id="pw_new" autocomplete="new-password" placeholder="建议字母+数字+符号组合"></div>
           <div class="field"><label>确认新密码</label><input type="password" id="pw_new2" autocomplete="new-password" placeholder="再次输入新密码"></div>
         </div>
-        <button class="btn btn-primary" onclick="submitChangePassword(this)">更新管理员密码</button>
+        <button class="btn btn-primary" onclick="submitChangePassword(this)">更新登录密码</button>
       </div>
     </div>
   `;
 }
+
+/* ==================== 8. 平台主理人运营后台（仅 admin 可见） ==================== */
+function renderAdminView() {
+  const box = $('#view-admin');
+  const st = window.PKB_API ? window.PKB_API.status() : { authenticated: false };
+  const user = st.user || (V3.saasSummary && V3.saasSummary.entitlement && V3.saasSummary.entitlement.user);
+  if (!st.authenticated || !user || user.role !== 'admin') {
+    box.innerHTML = `<div class="panel"><div class="panel-body">仅平台管理员可访问运营后台。</div></div>`;
+    return;
+  }
+  const ov = V3.adminOverview;
+  if (!ov) {
+    box.innerHTML = `<div class="panel"><div class="panel-body">正在加载平台运营总览…</div></div>`;
+    window.PKB_API.admin.overview().then(r => { if (r) { V3.adminOverview = r; if (V3.view === 'admin') renderAdminView(); } }).catch(e => {
+      box.innerHTML = `<div class="panel"><div class="panel-body">加载失败：${esc(e.message)}</div></div>`;
+    });
+    return;
+  }
+
+  const m = ov.metrics || {};
+  const usersList = ov.users || [];
+  const orders = ov.recentOrders || [];
+  const codes = ov.redeemCodes || [];
+
+  box.innerHTML = `
+    <div class="kpi-grid">
+      <div class="kpi"><div class="label">入驻教练总数</div><div class="val">${m.totalCoaches || 0}</div><div class="sub">试用 ${m.trialCount || 0} · 付费 ${m.proCount || 0} · 到期 ${m.expiredCount || 0}</div></div>
+      <div class="kpi"><div class="label">全平台在训学员</div><div class="val">${m.totalStudents || 0}</div><div class="sub">全部按所属教练账号隔离保存</div></div>
+      <div class="kpi"><div class="label">全平台已完成消课</div><div class="val">${m.completedLessons || 0}</div><div class="sub">课后锁定不可篡改总课节</div></div>
+      <div class="kpi"><div class="label">已入账订阅营收</div><div class="val">¥${((m.totalRevenueCents || 0) / 100).toFixed(0)}</div><div class="sub">累计已支付订单 ${m.paidOrders || 0} 笔</div></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <h2>教练与管理员账号管理 (${usersList.length})</h2>
+        <div class="right">
+          <button class="btn btn-primary btn-sm" onclick="openAdminCreateUserModal()">+ 新增教练 / 管理员</button>
+          <button class="btn btn-sm" onclick="refreshAdminOverview()">刷新数据</button>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>账号</th><th>名称/城市</th><th>角色</th><th>套餐与状态</th><th>学员名额</th><th>剩余天数</th><th>操作</th></tr></thead>
+          <tbody>${usersList.map(u => `<tr>
+            <td class="mono"><strong>${esc(u.username)}</strong></td>
+            <td>${esc(u.displayName || '')}${u.homeCity ? `<div class="sec" style="font-size:11px">${esc(u.homeCity)}</div>` : ''}</td>
+            <td><span class="chip ${u.role==='admin'?'chip-accent':''}">${esc(u.role)}</span></td>
+            <td><span class="chip ${u.entitlementStatus==='expired'?'chip-warn':(u.isActive?'chip-ok':'chip-danger')}">${esc(u.planTier)} · ${u.isActive ? esc(u.entitlementStatus) : '已停用'}</span></td>
+            <td class="mono">${u.studentCount || 0} / ${u.role==='admin' ? '不限' : u.studentQuota}</td>
+            <td class="mono">${u.daysLeft != null ? u.daysLeft + '天' : '—'}</td>
+            <td>
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                ${u.role !== 'admin' ? `<button class="btn btn-sm" onclick="adminExtendCoach('${esc(u.id)}',30)">+30天</button>` : ''}
+                ${u.role !== 'admin' ? `<button class="btn btn-sm" onclick="adminExtendCoach('${esc(u.id)}',365)">+1年</button>` : ''}
+                <button class="btn btn-sm" onclick="adminToggleUserActive('${esc(u.id)}',${!u.isActive})">${u.isActive ? '停用' : '启用'}</button>
+                <button class="btn btn-sm" onclick="adminResetUserPwd('${esc(u.id)}','${esc(u.username)}')">重置密码</button>
+              </div>
+            </td>
+          </tr>`).join('')}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="panel">
+        <div class="panel-head"><h2>近期订阅订单 (${orders.length})</h2></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>单号 / 教练</th><th>套餐</th><th>金额</th><th>状态 / 操作</th></tr></thead>
+            <tbody>${orders.map(o => `<tr>
+              <td><span class="mono" style="font-size:11px">${esc(o.id)}</span><div>${esc(o.display_name || o.username || o.user_id)}</div></td>
+              <td>${esc(o.plan_code)}<div class="sec" style="font-size:11px">${esc(o.payment_channel)}</div></td>
+              <td class="mono">¥${(Number(o.amount_cents || 0) / 100).toFixed(0)}</td>
+              <td>${o.status === 'paid' ? `<span class="chip chip-ok">已入账</span>` : `<button class="btn btn-primary btn-sm" onclick="adminConfirmOrderPaid('${esc(o.id)}')">确认到账开通</button>`}</td>
+            </tr>`).join('')}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>兑换码管理 (${codes.length})</h2></div>
+        <div class="panel-body">
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+            <select id="adm_code_plan" style="width:auto">
+              <option value="pro_monthly">专业版月卡 (30天/200人)</option>
+              <option value="pro_yearly">专业版年卡 (365天/200人)</option>
+              <option value="club_yearly">俱乐部版年卡 (365天/1000人)</option>
+            </select>
+            <input type="number" id="adm_code_cnt" value="5" min="1" max="50" style="width:76px" title="生成数量">
+            <button class="btn btn-primary btn-sm" onclick="adminGenerateCodes(this)">批量生成兑换码</button>
+          </div>
+          <div class="table-wrap" style="max-height:300px;overflow:auto">
+            <table>
+              <thead><tr><th>兑换码</th><th>套餐 / 天数</th><th>已用</th><th>操作</th></tr></thead>
+              <tbody>${codes.map(c => `<tr>
+                <td class="mono"><strong>${esc(c.code)}</strong></td>
+                <td>${esc(c.plan_code)} · ${c.duration_days}天</td>
+                <td class="mono">${c.used_count}/${c.max_uses}</td>
+                <td><button class="btn btn-sm" onclick="copyTextValue(${escJs(c.code)})">复制</button></td>
+              </tr>`).join('')}</tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+window.refreshAdminOverview = async function() {
+  try {
+    V3.adminOverview = await window.PKB_API.admin.overview();
+    renderAdminView();
+  } catch (e) { toast('刷新运营数据失败：' + e.message); }
+};
+
+window.openAdminCreateUserModal = function() {
+  openModal('平台新增教练 / 管理员账号', `
+    <div class="grid-2">
+      <div class="field"><label>登录用户名 *</label><input type="text" id="au_user" placeholder="3-32位字母数字"></div>
+      <div class="field"><label>初始密码（至少10位）*</label><input type="password" id="au_pwd" placeholder="至少10位"></div>
+    </div>
+    <div class="grid-3">
+      <div class="field"><label>显示名称</label><input type="text" id="au_name" placeholder="如：王教练"></div>
+      <div class="field"><label>角色</label><select id="au_role"><option value="coach" selected>coach（独立教练）</option><option value="admin">admin（平台管理员）</option></select></div>
+      <div class="field"><label>初始套餐</label><select id="au_tier"><option value="trial" selected>14天试用</option><option value="pro">专业版</option><option value="club">俱乐部版</option><option value="free">免费版</option></select></div>
+    </div>
+    <div class="grid-2">
+      <div class="field"><label>有效天数</label><input type="number" id="au_days" value="30" min="0" max="3650"></div>
+      <div class="field"><label>学员上限</label><input type="number" id="au_quota" value="200" min="1" max="10000"></div>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="submitAdminCreateUser()">确认创建账号</button>
+  `);
+};
+
+window.submitAdminCreateUser = async function() {
+  try {
+    await window.PKB_API.admin.createUser({
+      username: ($('#au_user').value || '').trim(),
+      password: $('#au_pwd').value || '',
+      displayName: ($('#au_name').value || '').trim(),
+      role: $('#au_role').value,
+      planTier: $('#au_tier').value,
+      durationDays: Number($('#au_days').value) || 0,
+      studentQuota: Number($('#au_quota').value) || 15
+    });
+    closeModal();
+    toast('已创建新账号');
+    await refreshAdminOverview();
+  } catch (e) { toast('创建失败：' + e.message); }
+};
+
+window.adminExtendCoach = async function(id, days) {
+  try {
+    await window.PKB_API.admin.updateUser(id, { extendDays: days, planTier: 'pro', studentQuota: 200 });
+    toast(`已为该教练延长 ${days} 天专业版权益`);
+    await refreshAdminOverview();
+  } catch (e) { toast('操作失败：' + e.message); }
+};
+
+window.adminToggleUserActive = async function(id, isActive) {
+  try {
+    await window.PKB_API.admin.updateUser(id, { isActive });
+    toast(isActive ? '已恢复该账号登录' : '已停用该账号');
+    await refreshAdminOverview();
+  } catch (e) { toast('操作失败：' + e.message); }
+};
+
+window.triggerImportBackup = function() {
+  const inp = $('#pkbBackupFileInput');
+  if (inp) { inp.value = ''; inp.click(); }
+};
+
+window.handleBackupFileSelected = async function(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const yes = await uiConfirm('确认导入个人数据备份', `即将恢复备份文件「${file.name}」（包含 ${(data.students || []).length} 名学员及 ${(data.trainingPlans || []).length} 套教学计划）。同 ID 档案将被更新，现有其他学员保留不变。`);
+    if (!yes) return;
+    const r = await window.PKB_API.importAll(data);
+    await refreshAll();
+    toast(`恢复成功！导入学员 ${r.importedStudents || 0} 名、计划 ${r.importedPlans || 0} 套`);
+  } catch (e) {
+    toast('导入备份失败：' + e.message);
+  }
+};
+
+window.adminResetUserPwd = async function(id, username) {
+  const newPassword = await uiPrompt(`重置账号密码 · ${username}`, '请设置新密码（至少 10 位，确认后旧令牌立即失效）：', { type: 'password', placeholder: '至少 10 位新密码' });
+  if (!newPassword) return;
+  try {
+    await window.PKB_API.admin.updateUser(id, { newPassword });
+    toast('密码已重置并吊销该账号旧令牌');
+  } catch (e) { toast('重置失败：' + e.message); }
+};
+
+window.adminConfirmOrderPaid = async function(orderId) {
+  const yes = await uiConfirm('确认订单已入账', `确认订单 ${orderId} 已收到款项并立即为该教练叠加开通会员权益？`);
+  if (!yes) return;
+  try {
+    await window.PKB_API.admin.markOrderPaid(orderId, { note: '平台管理员后台确认到账' });
+    toast('订单已入账并自动延长教练会员有效期');
+    await refreshAdminOverview();
+  } catch (e) { toast('入账失败：' + e.message); }
+};
+
+window.adminGenerateCodes = async function(btn) {
+  return withBusy(btn, async () => {
+    try {
+      const r = await window.PKB_API.admin.createRedeemCodes({
+        planCode: $('#adm_code_plan').value,
+        count: Number($('#adm_code_cnt').value) || 5
+      });
+      toast(`已生成 ${(r.items || r.codes || []).length} 个兑换码`);
+      await refreshAdminOverview();
+    } catch (e) { toast('生成兑换码失败：' + e.message); }
+  });
+};
 
 window.submitChangePassword = async function(btn) {
   return withBusy(btn, async () => {
@@ -1610,8 +3033,8 @@ window.openNewStudentModal = function() {
   ).join('');
 
   const modInputs = mods.map(m => `
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-bottom:1px solid var(--hairline)">
-      <div><span class="mono chip">${esc(m.code)}</span> <strong style="font-size:12.5px">${esc(m.title)}</strong></div>
+    <div class="mod-score-row">
+      <div style="display:flex;align-items:center;gap:6px;flex:1 1 160px"><span class="mono chip">${esc(m.code)}</span> <strong style="font-size:12.5px">${esc(m.title)}</strong></div>
       <div class="score-pills" data-mod-score="${esc(m.code)}">
         ${[0,1,2,3,4,5].map(v => `<button type="button" class="score-pill ${v===0?'active':''}" data-val="${v}" onclick="setModalScore(this)">${v}</button>`).join('')}
       </div>
@@ -1626,10 +3049,13 @@ window.openNewStudentModal = function() {
     </div>
     <div class="grid-3">
       <div class="field"><label>手机号</label><input type="text" id="ns_phone" placeholder="选填"></div>
+      <div class="field"><label>常约授课场馆</label><input type="text" id="ns_venue" list="pkbVenueDatalist" placeholder="选择历史场馆或输入新场馆"></div>
       <div class="field"><label>球类背景</label><input type="text" id="ns_racket" placeholder="如：无 / 羽毛球3年 / 网球"></div>
-      <div class="field"><label>目标水平</label><select id="ns_target"><option value="2.5">2.5 畅打社交</option><option value="3.0" selected>3.0 稳定进阶</option><option value="3.5">3.5 竞技比赛</option><option value="4.0">4.0 高阶竞技</option></select></div>
     </div>
-    <div class="field"><label>伤病/关节禁忌（选填）</label><input type="text" id="ns_injury" placeholder="如：右膝半月板旧伤（无则留空）"></div>
+    <div class="grid-2">
+      <div class="field"><label>目标水平</label><select id="ns_target"><option value="2.5">2.5 畅打社交</option><option value="3.0" selected>3.0 稳定进阶</option><option value="3.5">3.5 竞技比赛</option><option value="4.0">4.0 高阶竞技</option></select></div>
+      <div class="field"><label>伤病/关节禁忌（选填）</label><input type="text" id="ns_injury" placeholder="如：右膝半月板旧伤（无则留空）"></div>
+    </div>
     <div class="notice">
       <strong>口头摸底评分（默认 0=不会，直接按口头了解录入，不需要下场实测）</strong>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
@@ -1641,7 +3067,7 @@ window.openNewStudentModal = function() {
     <div style="max-height:290px;overflow:auto;border:1px solid var(--hairline);border-radius:8px">${modInputs}</div>
   `, `
     <button class="btn" onclick="closeModal()">取消</button>
-    <button class="btn btn-primary" onclick="submitNewStudent(this)">建档并自动生成基线报告快照</button>
+    <button class="btn btn-primary" onclick="submitNewStudent(this)">建档并保存初始能力记录</button>
   `);
 };
 
@@ -1680,6 +3106,7 @@ window.submitNewStudent = async function(btn) {
           gender: $('#ns_gender').value,
           fitnessAgeGroup: $('#ns_age').value,
           phone: $('#ns_phone').value,
+          venueName: ($('#ns_venue').value || '').trim(),
           racketBg: $('#ns_racket').value,
           target: $('#ns_target').value,
           injury: $('#ns_injury').value,
@@ -1689,9 +3116,10 @@ window.submitNewStudent = async function(btn) {
       closeModal();
       V3.activeStudentId = created.student.id;
       V3.studentTab = 'report';
+      V3.mobilePane.students = 'detail';
       await refreshAll();
       switchView('students');
-      toast(`学员 ${name} 建档完成，已冻结首份基线报告快照！`);
+      toast(`学员 ${name} 建档完成，已保存首份初始能力记录！`);
     } catch (e) { toast('建档失败：' + e.message); }
   });
 };
@@ -1699,10 +3127,23 @@ window.submitNewStudent = async function(btn) {
 window.openNewPlanModal = function(preStudentId) {
   if (!V3.students.length) return toast('请先新建至少 1 名学员档案');
   const bundles = (V3.config && V3.config.bundles) || [];
+  const mods = ((V3.config && V3.config.modules) || []).slice().sort((a, b) => (a.seq || 0) - (b.seq || 0));
   const stuChecks = V3.students.map(s => `
     <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--hairline-2);border-radius:6px;margin:0 6px 6px 0">
       <input type="checkbox" class="np_stu" value="${esc(s.id)}" ${preStudentId ? (s.id === preStudentId ? 'checked' : '') : (s.id === V3.activeStudentId ? 'checked' : '')}>
       ${esc(s.name)} (${Number(s.overallScore||0).toFixed(1)}分)
+    </label>
+  `).join('');
+
+  const defaultVenue = (() => {
+    const sel = V3.students.find(x => x.id === (preStudentId || V3.activeStudentId));
+    return (sel && sel.venueName) || '';
+  })();
+
+  const customChecks = mods.map(m => `
+    <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 8px;border:1px solid var(--hairline);border-radius:6px;margin:0 4px 4px 0;font-size:11.5px">
+      <input type="checkbox" class="np_custom_mod" value="${esc(m.code)}">
+      <span class="mono">${esc(m.code)}</span> ${esc(m.title)}
     </label>
   `).join('');
 
@@ -1713,18 +3154,37 @@ window.openNewPlanModal = function(preStudentId) {
       <div class="field"><label>购课总节数 N</label><input type="number" id="np_total" value="12" min="1" max="200"></div>
       <div class="field"><label>每节课默认时长</label><select id="np_min"><option value="60" selected>60 分钟（标准）</option><option value="90">90 分钟（强化）</option></select></div>
     </div>
+    <div class="grid-3">
+      <div class="field"><label>默认授课场馆（支持复用）</label><input type="text" id="np_venue" list="pkbVenueDatalist" value="${esc(defaultVenue)}" placeholder="选择或输入场馆"></div>
+      <div class="field"><label>排课频率（间隔天数）</label>
+        <select id="np_interval">
+          <option value="7" selected>每 7 天（每周 1 练）</option>
+          <option value="3">每 3 天（每周约 2 练）</option>
+          <option value="2">每 2 天（每周约 3 练）</option>
+          <option value="1">每天 1 节（假期集训）</option>
+          <option value="14">每 14 天（双周 1 练）</option>
+        </select>
+      </div>
+      <div class="field"><label>默认上课时间（选填）</label><input type="time" id="np_start_time" placeholder="19:00"></div>
+    </div>
     <div class="grid-2">
       <div class="field"><label>排课起点日期</label><input type="date" id="np_start" value="${todayStr()}"></div>
       <div class="field"><label>初始编排模式</label>
-        <select id="np_mode" onchange="$('#np_bundle_wrap').hidden = this.value !== 'bundle'">
+        <select id="np_mode" onchange="$('#np_bundle_wrap').hidden = this.value !== 'bundle'; $('#np_custom_wrap').hidden = this.value !== 'custom'">
           <option value="basic_first" selected>初阶未掌握顺排 + 进阶顺延选修</option>
           <option value="advanced_only">进阶自由选修模块专练</option>
           <option value="bundle">按预设主题组合包排课</option>
+          <option value="custom">教练自选模块顺序排课</option>
         </select>
       </div>
     </div>
+    <div class="field"><label>场馆地址 / 场地号（选填）</label><input type="text" id="np_venue_addr" placeholder="如：某某路 88 号 3 号场"></div>
     <div class="field" id="np_bundle_wrap" hidden><label>选择预设主题组合包</label>
       <select id="np_bundle">${bundles.map(b => `<option value="${esc(b.id)}">${esc(b.name)} (${(b.codes||[]).join(',')})</option>`).join('')}</select>
+    </div>
+    <div class="field" id="np_custom_wrap" hidden>
+      <label>勾选本次计划包含的技能模块（不足 N 节将自动循环补强）</label>
+      <div style="max-height:160px;overflow:auto;padding:6px;border:1px solid var(--hairline);border-radius:8px">${customChecks}</div>
     </div>
   `, `
     <button class="btn" onclick="closeModal()">取消</button>
@@ -1736,27 +3196,88 @@ window.submitNewPlan = async function(btn) {
   return withBusy(btn, async () => {
     const studentIds = [...document.querySelectorAll('.np_stu:checked')].map(c => c.value);
     if (!studentIds.length) return toast('请至少选择 1 名学员');
+    const mode = $('#np_mode').value;
+    const customCodes = mode === 'custom'
+      ? [...document.querySelectorAll('.np_custom_mod:checked')].map(c => c.value)
+      : undefined;
+    if (mode === 'custom' && (!customCodes || !customCodes.length)) {
+      return toast('自选模式下请至少勾选 1 个技能模块');
+    }
     try {
       const plan = await api('/v3/plans', {
         method: 'POST',
         body: JSON.stringify({
           studentIds,
           name: ($('#np_name').value || '').trim(),
+          venueName: ($('#np_venue').value || '').trim(),
+          venueAddress: ($('#np_venue_addr').value || '').trim(),
           totalLessons: Number($('#np_total').value) || 12,
           defaultMinutes: Number($('#np_min').value) || 60,
+          intervalDays: Number($('#np_interval').value) || 7,
+          startTime: ($('#np_start_time').value || '').trim() || undefined,
           startDate: $('#np_start').value || todayStr(),
-          trackMode: $('#np_mode').value,
-          bundleId: $('#np_bundle').value
+          trackMode: mode,
+          bundleId: $('#np_bundle').value,
+          customCodes
         })
       });
       closeModal();
       V3.activePlanId = plan.id;
       V3.activeLessonId = plan.lessons && plan.lessons[0] ? plan.lessons[0].id : null;
+      V3.mobilePane.plans = 'detail';
       await refreshAll();
       switchView('plans');
       toast(`已生成 ${plan.totalLessons} 节教学计划！`);
     } catch (e) { toast('创建计划失败：' + e.message); }
   });
+};
+
+window.openShiftPlanDatesModal = function(planId) {
+  const plan = V3.plans.find(p => p.id === planId);
+  if (!plan) return;
+  const planned = (plan.lessons || []).filter(l => l.status !== 'completed');
+  if (!planned.length) return toast('当前计划没有未完成的待上课次');
+  openModal(`整批顺延/提前未上课次 · ${plan.name}`, `
+    <div class="notice">遇到雨天改期或节假日调休，可一键把起始课次及之后的所有未上课次整体顺延或提前指定天数（已完课次不受影响）。</div>
+    <div class="grid-2">
+      <div class="field"><label>从哪一节开始顺延</label>
+        <select id="sh_from_les">
+          ${planned.map(l => `<option value="${esc(l.id)}">第 ${l.seq} 节 · ${esc(l.moduleCode)} (${esc(l.plannedDate || '无日期')})</option>`).join('')}
+        </select>
+      </div>
+      <div class="field"><label>调整天数（正数顺延，负数提前）</label>
+        <input type="number" id="sh_days" value="7" min="-90" max="90">
+      </div>
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button type="button" class="btn btn-sm" onclick="$('#sh_days').value='1'">顺延 1 天</button>
+      <button type="button" class="btn btn-sm" onclick="$('#sh_days').value='3'">顺延 3 天</button>
+      <button type="button" class="btn btn-sm" onclick="$('#sh_days').value='7'">顺延 1 周 (+7天)</button>
+      <button type="button" class="btn btn-sm" onclick="$('#sh_days').value='-7'">提前 1 周 (-7天)</button>
+    </div>
+  `, `
+    <button class="btn" onclick="closeModal()">取消</button>
+    <button class="btn btn-primary" onclick="submitShiftPlanDates('${esc(planId)}')">确认批量调期</button>
+  `);
+};
+
+window.submitShiftPlanDates = async function(planId) {
+  const shiftDays = Number($('#sh_days').value);
+  if (!shiftDays) return toast('请输入非零的顺延/提前天数');
+  try {
+    const res = await api(`/v3/plans/${encodeURIComponent(planId)}/shift-dates`, {
+      method: 'POST',
+      body: JSON.stringify({
+        fromLessonId: $('#sh_from_les').value,
+        shiftDays
+      })
+    });
+    const pi = V3.plans.findIndex(p => p.id === planId);
+    if (pi >= 0 && res.plan) V3.plans[pi] = res.plan;
+    closeModal();
+    toast(`已将 ${res.shiftedCount || 0} 节未上课次${shiftDays > 0 ? '顺延' : '提前'} ${Math.abs(shiftDays)} 天`);
+    renderPlans();
+  } catch (e) { toast('顺延失败：' + e.message); }
 };
 
 window.openEditLessonModal = function(planId, lessonId) {
@@ -1772,7 +3293,11 @@ window.openEditLessonModal = function(planId, lessonId) {
     </div>
     <div class="grid-2">
       <div class="field"><label>排课日期</label><input type="date" id="el_date" value="${esc(les.plannedDate || todayStr())}"></div>
+      <div class="field"><label>上课时间（选填）</label><input type="time" id="el_time" value="${esc(les.startTime || '')}"></div>
+    </div>
+    <div class="grid-2">
       <div class="field"><label>单节时长（分钟）</label><input type="number" id="el_min" value="${les.minutes || 60}" min="30" max="180"></div>
+      <div class="field"><label>本节授课场馆</label><input type="text" id="el_venue" list="pkbVenueDatalist" value="${esc(les.venueName || plan.venueName || '')}" placeholder="选择或输入场馆"></div>
     </div>
   `, `
     <button class="btn" onclick="closeModal()">取消</button>
@@ -1788,7 +3313,9 @@ window.submitEditLesson = async function(planId, lessonId) {
         moduleCode: $('#el_mod').value,
         secondaryModuleCode: $('#el_sec').value || null,
         plannedDate: $('#el_date').value || null,
-        minutes: Number($('#el_min').value) || 60
+        startTime: ($('#el_time').value || '').trim() || null,
+        minutes: Number($('#el_min').value) || 60,
+        venueName: ($('#el_venue').value || '').trim()
       })
     });
     const pi = V3.plans.findIndex(p => p.id === planId);
@@ -1801,14 +3328,17 @@ window.submitEditLesson = async function(planId, lessonId) {
 };
 
 window.openInsertLessonModal = function(planId, afterLessonId) {
+  const plan = V3.plans.find(p => p.id === planId);
   const mods = (V3.config && V3.config.modules) || [];
   const opts = mods.map(m => `<option value="${esc(m.code)}">${esc(m.code)} · ${esc(m.title)}</option>`).join('');
   openModal('插入新课次（如补强课或进阶选修加练）', `
     <div class="field"><label>插入教学模块</label><select id="il_mod">${opts}</select></div>
-    <div class="grid-2">
+    <div class="grid-3">
       <div class="field"><label>计划日期</label><input type="date" id="il_date" value="${todayStr()}"></div>
+      <div class="field"><label>时间（选填）</label><input type="time" id="il_time" value="${esc((plan && plan.defaultStartTime) || '')}"></div>
       <div class="field"><label>时长（分钟）</label><input type="number" id="il_min" value="60"></div>
     </div>
+    <div class="field"><label>授课场馆</label><input type="text" id="il_venue" list="pkbVenueDatalist" value="${esc((plan && plan.venueName) || '')}"></div>
     <label style="font-size:12.5px"><input type="checkbox" id="il_rem" checked> 标记为「巩固补强课」</label>
   `, `
     <button class="btn" onclick="closeModal()">取消</button>
@@ -1824,6 +3354,8 @@ window.submitInsertLesson = async function(planId, afterLessonId) {
         afterLessonId,
         moduleCode: $('#il_mod').value,
         plannedDate: $('#il_date').value,
+        startTime: ($('#il_time').value || '').trim() || undefined,
+        venueName: ($('#il_venue').value || '').trim(),
         minutes: Number($('#il_min').value) || 60,
         isRemedial: $('#il_rem').checked
       })
@@ -1973,9 +3505,24 @@ window.submitModuleConfig = async function(editCode) {
 };
 
 /* ==================== 报告文档生成与预览导出（技术报告 + 6维体能报告） ==================== */
+function resolveActiveBrand(rpt) {
+  if (rpt && rpt.coachBrand) return rpt.coachBrand;
+  const u = (V3.saasSummary && V3.saasSummary.entitlement && V3.saasSummary.entitlement.user) || (window.PKB_API && window.PKB_API.status().user);
+  if (!u) return {};
+  return {
+    brandTitle: u.brandTitle || u.displayName || '',
+    coachName: u.displayName || u.username || '',
+    certification: u.certification || '',
+    wechatId: u.wechatId || '',
+    homeCity: u.homeCity || '',
+    brandFooter: u.brandFooter || ''
+  };
+}
+
 function getActiveReportContext(kind) {
   const rpt = V3.activeStudentReport;
   if (!rpt || !rpt.student) throw new Error('请先选择一名学员');
+  const brand = resolveActiveBrand(rpt);
   const ageGroupName = getAgeGroupName(rpt.student.fitnessAgeGroup);
   const scaleArr = (V3.config && (V3.config.scoringScale || V3.config.scoreScale)) || [];
   const scoreLabels = {};
@@ -2000,6 +3547,7 @@ function getActiveReportContext(kind) {
       kind,
       opts: {
         report: rpt,
+        brand,
         currentSnapshot: curSnap,
         prevSnapshot: prevSnap,
         ageGroupName,
@@ -2019,6 +3567,7 @@ function getActiveReportContext(kind) {
     kind: 'fitness',
     opts: {
       report: rpt,
+      brand,
       fitness: latest,
       ageGroupName: getAgeGroupName(latest.ageGroup || rpt.student.fitnessAgeGroup),
       radarSvg

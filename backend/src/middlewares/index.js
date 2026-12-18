@@ -70,8 +70,17 @@ function applyCors(ctx) {
 }
 
 const buckets = new Map();
+function clientRateKey(ctx) {
+  if (ctx && ctx.user && ctx.user.sub) return `user:${ctx.user.sub}`;
+  const h = (ctx && ctx.req && ctx.req.headers) || {};
+  const xri = String(h['x-real-ip'] || '').trim();
+  const xff = String(h['x-forwarded-for'] || '').split(',')[0].trim();
+  const sock = (ctx && ctx.req && ctx.req.socket && ctx.req.socket.remoteAddress) || 'unknown';
+  return `ip:${xri || xff || sock}`;
+}
+
 function applyRateLimit(ctx) {
-  const ip = ctx.req.socket.remoteAddress || 'unknown';
+  const key = clientRateKey(ctx);
   const now = Date.now();
   const w = config.rateLimit.windowMs;
   if (buckets.size > 1000) {
@@ -80,8 +89,8 @@ function applyRateLimit(ctx) {
     }
     if (buckets.size > 10000) buckets.clear();
   }
-  const rec = buckets.get(ip);
-  if (!rec || now - rec.start > w) { buckets.set(ip, { start: now, count: 1 }); return true; }
+  const rec = buckets.get(key);
+  if (!rec || now - rec.start > w) { buckets.set(key, { start: now, count: 1 }); return true; }
   rec.count += 1;
   if (rec.count > config.rateLimit.max) {
     fail(ctx.res, 429, 'RATE_LIMITED', '请求过于频繁，请稍后重试');
@@ -147,8 +156,8 @@ async function prepare(ctx) {
     return false;
   }
   if (!applyCors(ctx)) return false;
-  if (!applyRateLimit(ctx)) return false;
   parseAuth(ctx);
+  if (!applyRateLimit(ctx)) return false;
   await parseBody(ctx);
   return true;
 }

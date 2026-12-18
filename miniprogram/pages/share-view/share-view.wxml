@@ -1,0 +1,77 @@
+<view class="page-wrap">
+  <view wx:if="{{loading}}" class="empty-box">正在打开加密分享报告…</view>
+  <view wx:elif="{{error}}" class="card">
+    <view class="notice notice-warn">{{error}}</view>
+  </view>
+  <view wx:elif="{{report}}">
+    <view class="card">
+      <text class="chip chip-accent">{{report.coachBrand.brandTitle || '匹克球教练工作室'}}</text>
+      <view style="font-size:36rpx;font-weight:800;margin:10rpx 0 4rpx">{{report.student.name}} · 专属成长报告</view>
+      <view class="sub-text">教练：{{report.coachBrand.coachName || '认证教练'}} · 目标 {{report.student.target || '3.0'}}</view>
+    </view>
+
+    <!-- 单课成长小报 -->
+    <view wx:if="{{report.reportType==='lesson' && report.lessonCard}}" class="card">
+      <view class="card-head">
+        <text class="card-title">第 {{report.lessonCard.seq}} 节 · {{report.lessonCard.moduleCode}} {{report.lessonCard.moduleTitle}}</text>
+        <text class="chip chip-ok">{{report.lessonCard.attend==='present' ? '已出勤完课' : '缺席记录'}}</text>
+      </view>
+      <view class="sub-text" style="margin-bottom:14rpx">
+        时间：{{report.lessonCard.completedDate}}{{report.lessonCard.venueName ? ' · 📍 ' + report.lessonCard.venueName : ''}} · 综合分 {{overallText}}/10
+      </view>
+      <view wx:for="{{report.lessonCard.practicedModules}}" wx:key="code" class="notice notice-accent row-between">
+        <text style="font-weight:700">{{item.code}} {{item.title}}</text>
+        <text class="mono">{{item.hasPrev ? item.before + '分 → ' + item.after + '分' : item.after + '分'}}</text>
+      </view>
+      <view class="notice" wx:if="{{report.lessonCard.feedback}}">
+        <text style="font-weight:700">教练点评：</text>{{report.lessonCard.feedback}}
+      </view>
+      <view class="notice" wx:if="{{report.lessonCard.homework}}">
+        <text style="font-weight:700">居家作业：</text>{{report.lessonCard.homework}}
+      </view>
+      <view class="sub-text" wx:if="{{report.lessonCard.nextLesson}}">
+        📅 下节预告：第 {{report.lessonCard.nextLesson.seq}} 节 {{report.lessonCard.nextLesson.moduleCode}} {{report.lessonCard.nextLesson.moduleTitle}}
+      </view>
+    </view>
+
+    <!-- 6维体能 -->
+    <view wx:elif="{{report.reportType==='fitness' && report.latestFitness}}" class="card">
+      <view class="card-head">
+        <text class="card-title">6 维体能六边形报告</text>
+        <text class="chip chip-accent mono">指数 {{report.latestFitness.totalIndex}}/100</text>
+      </view>
+      <canvas type="2d" id="shareFitRadar" class="radar-canvas"></canvas>
+      <view wx:for="{{report.latestFitness.dimensions}}" wx:key="key" class="row-between" style="padding:10rpx 0;border-bottom:1rpx solid rgba(148,163,184,0.12)">
+        <text style="font-weight:600">{{item.name}}</text>
+        <text class="chip {{item.skipped ? 'chip-warn' : (item.score>=60?'chip-ok':'chip-danger')}} mono">
+          {{item.skipped ? '跳过' : item.score + '分 · ' + item.levelText}}
+        </text>
+      </view>
+    </view>
+
+    <!-- 7大技术报告 -->
+    <view wx:elif="{{report.latestSnapshot}}" class="card">
+      <view class="card-head">
+        <text class="card-title">7 大技术类别 0–10 分报告</text>
+        <text class="chip chip-accent mono">{{overallText}} / 10</text>
+      </view>
+      <canvas type="2d" id="shareTechRadar" class="radar-canvas"></canvas>
+      <view wx:for="{{categories}}" wx:key="id" style="margin-bottom:14rpx">
+        <view class="row-between" style="margin-bottom:6rpx">
+          <text style="font-weight:600">{{item.name}}</text>
+          <text class="mono" style="color:#bef264;font-weight:700">{{item.scoreText}} / 10</text>
+        </view>
+        <view class="bar-bg"><view class="bar-fill" style="width:{{item.pct}}%"></view></view>
+      </view>
+    </view>
+
+    <!-- 教练品牌引流卡片 -->
+    <view class="card" wx:if="{{report.coachBrand && report.coachBrand.inviteCode}}">
+      <view class="sub-text" style="margin-bottom:12rpx">
+        由 {{report.coachBrand.brandTitle}} · {{report.coachBrand.coachName}} 出具
+        {{report.coachBrand.brandFooter ? '｜' + report.coachBrand.brandFooter : ''}}
+      </view>
+      <button class="btn btn-primary btn-block" bindtap="goPromoCard">预约 {{report.coachBrand.coachName}} 的体验与6维测评 →</button>
+    </view>
+  </view>
+</view>

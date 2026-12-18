@@ -1,0 +1,46 @@
+{
+  "pages": [
+    "pages/today/today",
+    "pages/students/students",
+    "pages/plans/plans",
+    "pages/account/account",
+    "pages/login/login",
+    "pages/student-detail/student-detail",
+    "pages/lesson/lesson",
+    "pages/promo-card/promo-card",
+    "pages/share-view/share-view"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#0F172A",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "匹克球教练工作台",
+    "backgroundColor": "#0B1120",
+    "backgroundTextStyle": "light"
+  },
+  "tabBar": {
+    "color": "#94A3B8",
+    "selectedColor": "#A3E635",
+    "backgroundColor": "#0F172A",
+    "borderStyle": "black",
+    "list": [
+      {
+        "pagePath": "pages/today/today",
+        "text": "今日开课"
+      },
+      {
+        "pagePath": "pages/students/students",
+        "text": "学员档案"
+      },
+      {
+        "pagePath": "pages/plans/plans",
+        "text": "排课计划"
+      },
+      {
+        "pagePath": "pages/account/account",
+        "text": "我的推广"
+      }
+    ]
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

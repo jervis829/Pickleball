@@ -1,0 +1,10 @@
+.hero-card {
+  background: linear-gradient(135deg, #111827 0%, #1e293b 100%);
+  border-bottom: 6rpx solid #84cc16;
+}
+.hero-title {
+  font-size: 40rpx;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 10rpx 0 6rpx;
+}
